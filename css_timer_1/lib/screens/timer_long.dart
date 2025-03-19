@@ -7,6 +7,7 @@ import '../widgets/time_display.dart';
 import '../widgets/distance_selector.dart';
 import '../widgets/reset_button.dart';
 import '../widgets/distance_swum.dart';
+import '../widgets/number_of_laps_to_swim.dart'; // Update this import
 
 class TimerScreen extends StatefulWidget {
   const TimerScreen({super.key});
@@ -67,7 +68,7 @@ class TimerScreenState extends State<TimerScreen> {
       _selectedDistance = distance;
     });
     final userData = Provider.of<UserData>(context, listen: false);
-    userData.calculateLaps(distance, userData.selectedLength);
+    userData.calculateDistanceToSwim(distance, userData.selectedLength);
   }
 
   void _resetTimer(int index) {
@@ -88,15 +89,31 @@ class TimerScreenState extends State<TimerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Timer'),
+        title: const Text('Long Swim'),
       ),
       body: Column(
         children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('Number of Laps to Swim: '), // Add label
+              NumberOfLapsToSwim(
+                initialValue: userData.numberOfLapsToSwim, // Use persisted value
+                onChanged: (newValue) {
+                  setState(() {
+                    userData.updateNumberOfLapsToSwim(newValue); // Persist the value
+                    _selectedDistance = userData.selectedLength * newValue; // Update selected distance
+                    userData.calculateDistanceToSwim(newValue, userData.selectedLength); // Update distance to swim
+                  });
+                },
+              ),
+            ],
+          ),
           DistanceSelector(
             selectedDistance: _selectedDistance, 
             onDistanceSelected: _selectDistance, 
           ),
-          Text('Number of Lengths: ${userData.numberOfLengths}'),
+          Text('Distance to Swim: ${userData.distanceToSwim}m'),
           Expanded(
             child: ReorderableListView(
               onReorder: (int oldIndex, int newIndex) {

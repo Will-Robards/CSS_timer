@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'models/user_data.dart';
 import 'screens/pool_details.dart';
 import 'screens/user_details.dart';
-import 'screens/timer.dart';
+import 'screens/timer_long.dart';
 import 'screens/results.dart'; // Add this import
 
 void main() {

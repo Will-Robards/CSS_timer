@@ -11,8 +11,9 @@ class UserData extends ChangeNotifier {
   List<int> _millisecondsList = [];
   List<Timer?> _timers = [];
   int numberOfLaps = 0;
-  int numberOfLengths = 0;
+  int distanceToSwim = 0;
   int selectedDistance = 200;
+  int numberOfLapsToSwim = 2; // Add this property
   final List<int> _distancesSwum = []; // Add distancesSwum list
   final List<List<int>> _lapTimes = []; // Add lapTimes list
   final List<int> _finalTimes = []; // Add finalTimes list
@@ -26,7 +27,7 @@ class UserData extends ChangeNotifier {
     this.poolLength = 25, // Default value is an integer
   }) {
     _initializeTimers();
-    calculateLaps(selectedDistance, selectedLength);
+    calculateDistanceToSwim(numberOfLapsToSwim, selectedLength);
     _distancesSwum.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize distancesSwum
     _lapTimes.addAll(List.generate(swimmerNames.length, (index) => [])); // Initialize lapTimes
     _finalTimes.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize finalTimes
@@ -85,19 +86,19 @@ class UserData extends ChangeNotifier {
 
   void savePoolLength(int length) {
     poolLength = length; // Save pool length as an integer
-    calculateLaps(selectedDistance, length);
+    calculateDistanceToSwim(numberOfLapsToSwim, length);
     notifyListeners();
   }
 
   void updateSelectedLength(int length) {
     selectedLength = length;
-    calculateLaps(selectedDistance, length);
+    calculateDistanceToSwim(numberOfLapsToSwim, length);
     notifyListeners();
   }
 
   void updateSelectedDistance(int distance) {
     selectedDistance = distance;
-    calculateLaps(distance, selectedLength);
+    calculateDistanceToSwim(numberOfLapsToSwim, selectedLength);
     notifyListeners();
   }
 
@@ -120,6 +121,11 @@ class UserData extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateNumberOfLapsToSwim(int laps) { // Add this method
+    numberOfLapsToSwim = laps;
+    notifyListeners();
+  }
+
   Map<String, dynamic> loadData() {
     return {
       'swimmerNames': swimmerNames,
@@ -128,6 +134,7 @@ class UserData extends ChangeNotifier {
       'selectedUnit': selectedUnit,
       'selectedLanes': selectedLanes,
       'poolLength': poolLength,
+      'numberOfLapsToSwim': numberOfLapsToSwim, // Add this property
     };
   }
 
@@ -146,9 +153,9 @@ class UserData extends ChangeNotifier {
     notifyListeners();
   }
 
-  void calculateLaps(int distance, int poolLength) {
-    numberOfLengths = (distance / poolLength).ceil();
-    numberOfLaps = (numberOfLengths / 2).ceil();
+  void calculateDistanceToSwim(int laps, int poolLength) {
+    distanceToSwim = (laps * poolLength).ceil();
+   // numberOfLaps = (distanceToSwim / 2).ceil();
     notifyListeners();
   }
 }
