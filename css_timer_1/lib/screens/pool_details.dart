@@ -100,7 +100,7 @@ class PoolDetails extends StatelessWidget {
               FilteringTextInputFormatter.allow(RegExp(r'^(?:400|[1-9]?[0-9]?[0-9]?)$')),
             ],
             onChanged: (value) {
-              userData.savePoolLength(int.parse(value));
+              userData.savePoolLength(int.parse(value)); // Correct the method call
             },
           ),
       ],

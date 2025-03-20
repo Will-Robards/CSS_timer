@@ -41,7 +41,7 @@ class _ReusableTextBoxState extends State<ReusableTextBox> {
   @override
   void dispose() {
     _controller.removeListener(_validateInput);
-    _controller.dispose(); // Clean up the controller
+    _controller.dispose();
     super.dispose();
   }
 
