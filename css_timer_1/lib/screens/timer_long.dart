@@ -17,7 +17,7 @@ class TimerScreen extends StatefulWidget {
 }
 
 class TimerScreenState extends State<TimerScreen> {
-  int _selectedDistance = 200;
+  int _distanceToSwim = 200; // Change variable name
   final List<GlobalKey<PlayButtonState>> _playButtonKeys = [];
   final List<bool> _highlighted = [];
   final List<int> _lapTimes = [];
@@ -35,6 +35,15 @@ class TimerScreenState extends State<TimerScreen> {
     _distancesSwum.addAll(List.generate(userData.swimmerNames.length, (index) => 0));
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final userData = Provider.of<UserData>(context, listen: false);
+    setState(() {
+      _distanceToSwim = userData.distanceToSwim; // Update distanceToSwim when returning to the screen
+    });
+  }
+
   void _handleLapPress(int index, int milliseconds) {
     setState(() {
       _highlighted[index] = true;
@@ -46,7 +55,7 @@ class TimerScreenState extends State<TimerScreen> {
       final userData = Provider.of<UserData>(context, listen: false);
       userData.saveLapTime(index, milliseconds);
 
-      if (_distancesSwum[index] >= _selectedDistance) {
+      if (_distancesSwum[index] >= _distanceToSwim) { // Change variable name
         _playButtonKeys[index].currentState?.stopTimer();
         userData.stopTimer(index);
         _borderColors[index] = Colors.red;
@@ -56,7 +65,7 @@ class TimerScreenState extends State<TimerScreen> {
     Future.delayed(const Duration(seconds: 3), () {
       setState(() {
         _highlighted[index] = false;
-        if (_distancesSwum[index] < _selectedDistance) {
+        if (_distancesSwum[index] < _distanceToSwim) { // Change variable name
           _borderColors[index] = Colors.blue;
         }
       });
@@ -65,7 +74,7 @@ class TimerScreenState extends State<TimerScreen> {
 
   void _selectDistance(int distance) {
     setState(() {
-      _selectedDistance = distance;
+      _distanceToSwim = distance; // Change variable name
     });
     final userData = Provider.of<UserData>(context, listen: false);
     userData.calculateDistanceToSwim(distance, userData.selectedLength);
@@ -102,7 +111,7 @@ class TimerScreenState extends State<TimerScreen> {
                 onChanged: (newValue) {
                   setState(() {
                     userData.updateNumberOfLapsToSwim(newValue); // Persist the value
-                    _selectedDistance = userData.selectedLength * newValue; // Update selected distance
+                    _distanceToSwim = userData.selectedLength * newValue; // Change variable name
                     userData.calculateDistanceToSwim(newValue, userData.selectedLength); // Update distance to swim
                   });
                 },
@@ -110,10 +119,9 @@ class TimerScreenState extends State<TimerScreen> {
             ],
           ),
           DistanceSelector(
-            selectedDistance: _selectedDistance, 
+            distanceToSwim: _distanceToSwim, // Change variable name
             onDistanceSelected: _selectDistance, 
           ),
-          Text('Distance to Swim: ${userData.distanceToSwim}m'),
           Expanded(
             child: ReorderableListView(
               onReorder: (int oldIndex, int newIndex) {
@@ -148,7 +156,7 @@ class TimerScreenState extends State<TimerScreen> {
                         PlayButton(
                           key: _playButtonKeys[index],
                           onPressed: () {
-                            if (_distancesSwum[index] < _selectedDistance) {
+                            if (_distancesSwum[index] < _distanceToSwim) { // Change variable name
                               userData.startTimer(index);
                             }
                           },
@@ -160,7 +168,7 @@ class TimerScreenState extends State<TimerScreen> {
                             });
                           },
                           onLapPressed: (milliseconds) => _handleLapPress(index, milliseconds),
-                          canStart: _distancesSwum[index] < _selectedDistance, // Pass canStart parameter
+                          canStart: _distancesSwum[index] < _distanceToSwim, // Change variable name
                         ),
                         Container(
                           color: _highlighted[index] ? Colors.blue : Colors.transparent,

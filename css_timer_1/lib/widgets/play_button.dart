@@ -26,7 +26,6 @@ class PlayButtonState extends State<PlayButton> { // Make class public
 
   void _startTimer() {
     _timer?.cancel(); // Cancel any existing timer
-    _milliseconds = 0;
     _isRunning = true;
     _timer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
       setState(() {

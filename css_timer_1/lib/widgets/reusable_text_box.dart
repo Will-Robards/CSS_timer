@@ -34,7 +34,7 @@ class _ReusableTextBoxState extends State<ReusableTextBox> {
       _controller.clear();
     }
     if (widget.onChanged != null) {
-      widget.onChanged!(text); // Call onChanged callback
+      widget.onChanged!(_controller.text); // Call onChanged callback with the current text
     }
   }
 

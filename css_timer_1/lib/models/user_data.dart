@@ -11,7 +11,7 @@ class UserData extends ChangeNotifier {
   List<int> _millisecondsList = [];
   List<Timer?> _timers = [];
   int numberOfLaps = 0;
-  int distanceToSwim = 0;
+  int distanceToSwim = 0; // Add this property
   int selectedDistance = 200;
   int numberOfLapsToSwim = 2; // Add this property
   final List<int> _distancesSwum = []; // Add distancesSwum list
@@ -25,6 +25,7 @@ class UserData extends ChangeNotifier {
     this.selectedUnit,
     this.selectedLanes = 1,
     this.poolLength = 25, // Default value is an integer
+    this.distanceToSwim = 200, // Default value for distanceToSwim
   }) {
     _initializeTimers();
     calculateDistanceToSwim(numberOfLapsToSwim, selectedLength);
@@ -126,6 +127,11 @@ class UserData extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateDistanceToSwim(int distance) { // Add this method
+    distanceToSwim = distance;
+    notifyListeners();
+  }
+
   Map<String, dynamic> loadData() {
     return {
       'swimmerNames': swimmerNames,
@@ -135,6 +141,7 @@ class UserData extends ChangeNotifier {
       'selectedLanes': selectedLanes,
       'poolLength': poolLength,
       'numberOfLapsToSwim': numberOfLapsToSwim, // Add this property
+      'distanceToSwim': distanceToSwim, // Add this property
     };
   }
 
@@ -143,6 +150,7 @@ class UserData extends ChangeNotifier {
     selectedUnit = null;
     selectedLanes = 1;
     poolLength = 25; // Reset pool length to default integer value
+    distanceToSwim = 200; // Reset distanceToSwim to default value
     notifyListeners();
   }
 
