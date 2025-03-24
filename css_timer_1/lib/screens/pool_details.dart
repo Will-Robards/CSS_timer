@@ -13,6 +13,8 @@ class PoolDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final userData = Provider.of<UserData>(context);
+    final TextEditingController lengthController = TextEditingController(text: userData.poolLength.toString());
+
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
@@ -23,12 +25,12 @@ class PoolDetails extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             const Text('Select Pool Length:'),
-            _buildLengthRadio(25, userData),
-            _buildLengthRadio(50, userData),
-            _buildOtherLengthInput(userData),
+            _buildLengthRadio(25, userData, lengthController),
+            _buildLengthRadio(50, userData, lengthController),
+            _buildOtherLengthInput(userData, lengthController),
             const SizedBox(height: 20),
             if (userData.selectedLength == 0) const Text('Select Unit:'),
-            if (userData.selectedLength == 0) _buildUnitRadios(userData),
+            if (userData.selectedLength == 0) _buildUnitRadios(userData, lengthController),
             const SizedBox(height: 20),
             const Divider(),
             const Text('Number of Lanes:'),
@@ -51,7 +53,7 @@ class PoolDetails extends StatelessWidget {
     );
   }
 
-  Widget _buildLengthRadio(int value, UserData userData) {
+  Widget _buildLengthRadio(int value, UserData userData, TextEditingController lengthController) {
     return Column(
       children: <Widget>[
         Row(
@@ -61,19 +63,20 @@ class PoolDetails extends StatelessWidget {
               groupValue: userData.selectedLength,
               onChanged: (value) {
                 userData.updateSelectedLength(value!);
+                lengthController.text = value.toString(); // Update the text box
                 if (value == 25 || value == 50) {
                   userData.updateSelectedUnit(null);
                 }
               },
             ),
-            Text('${value}m'),
+            Text('$value Meters'),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildOtherLengthInput(UserData userData) {
+  Widget _buildOtherLengthInput(UserData userData, TextEditingController lengthController) {
     return Column(
       children: <Widget>[
         Row(
@@ -83,31 +86,32 @@ class PoolDetails extends StatelessWidget {
               groupValue: userData.selectedLength,
               onChanged: (value) {
                 userData.updateSelectedLength(value!);
+                lengthController.text = userData.poolLength.toString(); // Update the text box
                 if (userData.selectedUnit == null) {
-                  userData.updateSelectedUnit('Meters');
+                  userData.updateSelectedUnit(' Meters');
                 }
               },
             ),
             const Text('Other'),
           ],
         ),
-        if (userData.selectedLength == 0)
-          ReusableTextBox(
-            labelText: 'Enter Length',
-            keyboardType: TextInputType.number,
-            inputFormatters: <TextInputFormatter>[
-              FilteringTextInputFormatter.digitsOnly,
-              FilteringTextInputFormatter.allow(RegExp(r'^(?:400|[1-9]?[0-9]?[0-9]?)$')),
-            ],
-            onChanged: (value) {
-              userData.savePoolLength(int.parse(value)); // Correct the method call
-            },
-          ),
+        ReusableTextBox(
+          labelText: 'Enter Length',
+          keyboardType: TextInputType.number,
+          inputFormatters: <TextInputFormatter>[
+            FilteringTextInputFormatter.digitsOnly,
+            FilteringTextInputFormatter.allow(RegExp(r'^(?:400|[1-9]?[0-9]?[0-9]?)$')),
+          ],
+          controller: lengthController, // Use the controller
+          onChanged: (value) {
+            userData.savePoolLength(int.parse(value)); // Store the entered length in poolLength
+          },
+        ),
       ],
     );
   }
 
-  Widget _buildUnitRadios(UserData userData) {
+  Widget _buildUnitRadios(UserData userData, TextEditingController lengthController) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: <Widget>[
@@ -118,6 +122,7 @@ class PoolDetails extends StatelessWidget {
               groupValue: userData.selectedUnit,
               onChanged: (value) {
                 userData.updateSelectedUnit(value!);
+                lengthController.text = userData.poolLength.toString(); // Keep the length in the text box
               },
             ),
             const Text('Meters'),
@@ -130,6 +135,7 @@ class PoolDetails extends StatelessWidget {
               groupValue: userData.selectedUnit,
               onChanged: (value) {
                 userData.updateSelectedUnit(value!);
+                lengthController.text = userData.poolLength.toString(); // Keep the length in the text box
               },
             ),
             const Text('Feet'),
@@ -142,6 +148,7 @@ class PoolDetails extends StatelessWidget {
               groupValue: userData.selectedUnit,
               onChanged: (value) {
                 userData.updateSelectedUnit(value!);
+                lengthController.text = userData.poolLength.toString(); // Keep the length in the text box
               },
             ),
             const Text('Yards'),

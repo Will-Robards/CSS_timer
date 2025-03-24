@@ -21,11 +21,11 @@ class UserData extends ChangeNotifier {
   UserData({
     required this.swimmerNames,
     this.numberOfSwimmers = 1,
-    this.selectedLength = 25, // Default value is an integer
-    this.selectedUnit,
+    this.selectedLength = 25, 
+    this.selectedUnit = 'm',
     this.selectedLanes = 1,
-    this.poolLength = 25, // Default value is an integer
-    this.distanceToSwim = 200, // Default value for distanceToSwim
+    this.poolLength = 25, 
+    this.distanceToSwim = 200,
   }) {
     _initializeTimers();
     calculateDistanceToSwim(numberOfLapsToSwim, selectedLength);
@@ -93,6 +93,9 @@ class UserData extends ChangeNotifier {
 
   void updateSelectedLength(int length) {
     selectedLength = length;
+    if (length != 25 && length != 50) {
+      poolLength = length; // Update poolLength if custom length is selected
+    }
     calculateDistanceToSwim(numberOfLapsToSwim, length);
     notifyListeners();
   }

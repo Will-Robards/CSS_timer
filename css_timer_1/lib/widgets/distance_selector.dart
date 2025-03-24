@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-//import 'package:provider/provider.dart';
-//import '../models/user_data.dart';
+import 'package:provider/provider.dart';
+import '../models/user_data.dart';
 
 class DistanceSelector extends StatelessWidget {
   final int distanceToSwim; // Change variable name
@@ -14,14 +14,18 @@ class DistanceSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-   // final userData = Provider.of<UserData>(context, listen: false);
+    final userData = Provider.of<UserData>(context, listen: false);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        // Use distanceToSwim value
-        Text('Distance to Swim: ${distanceToSwim}m'),
+        // Use distanceToSwim value and selectedUnit
+        Text('Distance to Swim: $distanceToSwim ${getUnit(userData.selectedUnit)}'), // Change variable name
       ],
     );
+  }
+
+  static String getUnit(String? unit) {
+    return unit ?? 'm';
   }
 }
