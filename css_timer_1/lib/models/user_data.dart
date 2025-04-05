@@ -4,7 +4,6 @@ import 'dart:async';
 class UserData extends ChangeNotifier {
   List<String> swimmerNames;
   int numberOfSwimmers;
-  int selectedLength; // Change selectedLength to an integer
   String? selectedUnit;
   int selectedLanes;
   int poolLength; // Change poolLength to an integer
@@ -12,7 +11,6 @@ class UserData extends ChangeNotifier {
   List<Timer?> _timers = [];
   int numberOfLaps = 0;
   int distanceToSwim = 0; // Add this property
-  int selectedDistance = 200;
   int numberOfLapsToSwim = 2; // Add this property
   final List<int> _distancesSwum = []; // Add distancesSwum list
   final List<List<int>> _lapTimes = []; // Add lapTimes list
@@ -21,14 +19,13 @@ class UserData extends ChangeNotifier {
   UserData({
     required this.swimmerNames,
     this.numberOfSwimmers = 1,
-    this.selectedLength = 25, 
     this.selectedUnit = 'm',
     this.selectedLanes = 1,
     this.poolLength = 25, 
     this.distanceToSwim = 200,
   }) {
     _initializeTimers();
-    calculateDistanceToSwim(numberOfLapsToSwim, selectedLength);
+    calculateDistanceToSwim(numberOfLapsToSwim, poolLength);
     _distancesSwum.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize distancesSwum
     _lapTimes.addAll(List.generate(swimmerNames.length, (index) => [])); // Initialize lapTimes
     _finalTimes.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize finalTimes
@@ -49,7 +46,7 @@ class UserData extends ChangeNotifier {
   }
 
   void startTimer(int index) {
-    if (_distancesSwum[index] < selectedDistance) { // Check if distance swum is less than selected distance
+    if (_distancesSwum[index] < distanceToSwim) { // Check if distance swum is less than selected distance
       _timers[index]?.cancel();
       _timers[index] = Timer.periodic(const Duration(milliseconds: 100), (timer) { // Adjusted to 100 milliseconds
         _millisecondsList[index] += 100; // Adjusted to 100 milliseconds
@@ -85,24 +82,9 @@ class UserData extends ChangeNotifier {
     notifyListeners();
   }
 
-  void savePoolLength(int length) {
-    poolLength = length; // Save pool length as an integer
+  void updatePoolLength(int length) {
+    poolLength = length; // Update poolLength
     calculateDistanceToSwim(numberOfLapsToSwim, length);
-    notifyListeners();
-  }
-
-  void updateSelectedLength(int length) {
-    selectedLength = length;
-    if (length != 25 && length != 50) {
-      poolLength = length; // Update poolLength if custom length is selected
-    }
-    calculateDistanceToSwim(numberOfLapsToSwim, length);
-    notifyListeners();
-  }
-
-  void updateSelectedDistance(int distance) {
-    selectedDistance = distance;
-    calculateDistanceToSwim(numberOfLapsToSwim, selectedLength);
     notifyListeners();
   }
 
@@ -139,7 +121,6 @@ class UserData extends ChangeNotifier {
     return {
       'swimmerNames': swimmerNames,
       'numberOfSwimmers': numberOfSwimmers,
-      'selectedLength': selectedLength,
       'selectedUnit': selectedUnit,
       'selectedLanes': selectedLanes,
       'poolLength': poolLength,
@@ -149,7 +130,6 @@ class UserData extends ChangeNotifier {
   }
 
   void clearData() {
-    selectedLength = 25;
     selectedUnit = null;
     selectedLanes = 1;
     poolLength = 25; // Reset pool length to default integer value
@@ -166,7 +146,9 @@ class UserData extends ChangeNotifier {
 
   void calculateDistanceToSwim(int laps, int poolLength) {
     distanceToSwim = (laps * poolLength).ceil();
-   // numberOfLaps = (distanceToSwim / 2).ceil();
+// numberOfLaps = (distanceToSwim / 2).ceil();
+// numberOfLaps = (distanceToSwim / 2).ceil();
+// numberOfLaps = (distanceToSwim / 2).ceil();
     notifyListeners();
   }
 }

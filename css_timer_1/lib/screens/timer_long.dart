@@ -49,7 +49,7 @@ class TimerScreenState extends State<TimerScreen> {
       _highlighted[index] = true;
       _lapTimes[index] = milliseconds;
       _borderColors[index] = Colors.green;
-      final int poolLength = Provider.of<UserData>(context, listen: false).selectedLength;
+      final int poolLength = Provider.of<UserData>(context, listen: false).poolLength;
       _distancesSwum[index] += poolLength * 2; // Increment by poolLength * 2
 
       final userData = Provider.of<UserData>(context, listen: false);
@@ -77,7 +77,7 @@ class TimerScreenState extends State<TimerScreen> {
       _distanceToSwim = distance; // Change variable name
     });
     final userData = Provider.of<UserData>(context, listen: false);
-    userData.calculateDistanceToSwim(distance, userData.selectedLength);
+    userData.calculateDistanceToSwim(distance, userData.poolLength);
   }
 
   void _resetTimer(int index) {
@@ -111,8 +111,8 @@ class TimerScreenState extends State<TimerScreen> {
                 onChanged: (newValue) {
                   setState(() {
                     userData.updateNumberOfLapsToSwim(newValue); // Persist the value
-                    _distanceToSwim = userData.selectedLength * newValue; // Change variable name
-                    userData.calculateDistanceToSwim(newValue, userData.selectedLength); // Update distance to swim
+                    _distanceToSwim = userData.poolLength * newValue; // Change variable name
+                    userData.calculateDistanceToSwim(newValue, userData.poolLength); // Update distance to swim
                   });
                 },
               ),
