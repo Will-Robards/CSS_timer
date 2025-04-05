@@ -22,6 +22,11 @@ class _PoolDetailsState extends State<PoolDetails> {
     super.initState();
     final userData = Provider.of<UserData>(context, listen: false);
     lengthController = TextEditingController(text: userData.poolLength.toString());
+
+    // Ensure default unit is "Meters"
+    if (userData.selectedUnit == null) {
+      userData.updateSelectedUnit('Meters');
+    }
   }
 
   @override
@@ -51,10 +56,10 @@ class _PoolDetailsState extends State<PoolDetails> {
                 FilteringTextInputFormatter.digitsOnly,
                 FilteringTextInputFormatter.allow(RegExp(r'^(?:400|[1-9]?[0-9]?[0-9]?)$')),
               ],
-              controller: lengthController, // Use the controller
+              controller: lengthController,
               onChanged: (value) {
                 if (value.isNotEmpty) {
-                  userData.updatePoolLength(int.parse(value)); // Update poolLength
+                  userData.updatePoolLength(int.parse(value));
                 }
               },
             ),
@@ -67,14 +72,14 @@ class _PoolDetailsState extends State<PoolDetails> {
             LanesDropdown(
               initialValue: userData.selectedLanes,
               onChanged: (newValue) {
-                userData.selectedLanes = newValue; // Persist selected lanes
+                userData.selectedLanes = newValue;
               },
             ),
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: () {
                 userData.clearSwimmerNames();
-                lengthController.text = userData.poolLength.toString(); // Reset poolLength in the text box
+                lengthController.text = userData.poolLength.toString();
               },
               child: const Text('Clear All Data'),
             ),
@@ -95,7 +100,7 @@ class _PoolDetailsState extends State<PoolDetails> {
               groupValue: userData.selectedUnit,
               onChanged: (value) {
                 userData.updateSelectedUnit(value!);
-                lengthController.text = userData.poolLength.toString(); // Keep the length in the text box
+                lengthController.text = userData.poolLength.toString();
               },
             ),
             const Text('Meters'),
@@ -108,7 +113,7 @@ class _PoolDetailsState extends State<PoolDetails> {
               groupValue: userData.selectedUnit,
               onChanged: (value) {
                 userData.updateSelectedUnit(value!);
-                lengthController.text = userData.poolLength.toString(); // Keep the length in the text box
+                lengthController.text = userData.poolLength.toString();
               },
             ),
             const Text('Feet'),
@@ -121,7 +126,7 @@ class _PoolDetailsState extends State<PoolDetails> {
               groupValue: userData.selectedUnit,
               onChanged: (value) {
                 userData.updateSelectedUnit(value!);
-                lengthController.text = userData.poolLength.toString(); // Keep the length in the text box
+                lengthController.text = userData.poolLength.toString();
               },
             ),
             const Text('Yards'),

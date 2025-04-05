@@ -19,7 +19,7 @@ class UserData extends ChangeNotifier {
   UserData({
     required this.swimmerNames,
     this.numberOfSwimmers = 1,
-    this.selectedUnit = 'm',
+    this.selectedUnit = 'Meters', // Default to "Meters"
     this.selectedLanes = 1,
     this.poolLength = 25, 
     this.distanceToSwim = 200,
