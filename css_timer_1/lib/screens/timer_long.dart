@@ -72,9 +72,9 @@ class TimerScreenState extends State<TimerScreen> {
     });
   }
 
-  void _selectDistance(int distance) {
+  void updateDistanceToSwim(int distance) { // Renamed method
     setState(() {
-      _distanceToSwim = distance; // Change variable name
+      _distanceToSwim = distance;
     });
     final userData = Provider.of<UserData>(context, listen: false);
     userData.calculateDistanceToSwim(distance, userData.poolLength);
@@ -119,8 +119,8 @@ class TimerScreenState extends State<TimerScreen> {
             ],
           ),
           DistanceSelector(
-            distanceToSwim: _distanceToSwim, // Change variable name
-            onDistanceSelected: _selectDistance, 
+            distanceToSwim: _distanceToSwim,
+            onDistanceSelected: updateDistanceToSwim, // Updated method name
           ),
           Expanded(
             child: ReorderableListView(

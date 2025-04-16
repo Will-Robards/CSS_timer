@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/user_data.dart';
 import '../widgets/reusable_text_box.dart';
 import '../widgets/lanes_dropdown.dart';
+import '../widgets/pool_length_button.dart'; // Import the new widget
 
 class PoolDetails extends StatefulWidget {
   final String title;
@@ -62,6 +63,27 @@ class _PoolDetailsState extends State<PoolDetails> {
                   userData.updatePoolLength(int.parse(value));
                 }
               },
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                PoolLengthButton(
+                  label: '25', // Change button text to 25
+                  onPressed: () {
+                    userData.updatePoolLength(25); // Set pool length to 25
+                    lengthController.text = '25';
+                  },
+                ),
+                const SizedBox(width: 10),
+                PoolLengthButton(
+                  label: '50', // Change button text to 50
+                  onPressed: () {
+                    userData.updatePoolLength(50); // Set pool length to 50
+                    lengthController.text = '50';
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 20),
             const Text('Select Unit:'),
