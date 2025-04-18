@@ -21,8 +21,8 @@ class ResultsScreen extends StatelessWidget {
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Update 200m text to be the distanceToSwim from the TimerScreen
-                Text('${userData.distanceToSwim}m: ${_formatTime(userData.finalTimes[index])}'),
+                Text('${userData.distanceToSwimLong}m: ${_formatTime(userData.finalTimesLong[index])}'),
+                Text('${userData.numberOfLapsToSwimLong} Laps: ${_formatTime(userData.finalTimesLong[index])}'),
               ],
             ),
           );

@@ -10,11 +10,11 @@ class UserData extends ChangeNotifier {
   List<int> _millisecondsList = [];
   List<Timer?> _timers = [];
   int numberOfLaps = 0;
-  int distanceToSwim = 0; // Add this property
-  int numberOfLapsToSwim = 2; // Add this property
-  final List<int> _distancesSwum = []; // Add distancesSwum list
-  final List<List<int>> _lapTimes = []; // Add lapTimes list
-  final List<int> _finalTimes = []; // Add finalTimes list
+  int distanceToSwimLong = 200; // Rename from distanceToSwim
+  int numberOfLapsToSwimLong = 2; // Rename from numberOfLapsToSwim
+  final List<int> _distancesSwumLong = []; // Rename from _distancesSwum
+  final List<List<int>> _lapTimesLong = []; // Rename from _lapTimes
+  final List<int> _finalTimesLong = []; // Rename from _finalTimes
 
   UserData({
     required this.swimmerNames,
@@ -22,22 +22,25 @@ class UserData extends ChangeNotifier {
     this.selectedUnit = 'Meters', // Default to "Meters"
     this.selectedLanes = 1,
     this.poolLength = 25, 
-    this.distanceToSwim = 200,
+    this.distanceToSwimLong = 200,
   }) {
     _initializeTimers();
-    calculateDistanceToSwim(numberOfLapsToSwim, poolLength);
-    _distancesSwum.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize distancesSwum
-    _lapTimes.addAll(List.generate(swimmerNames.length, (index) => [])); // Initialize lapTimes
-    _finalTimes.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize finalTimes
+    calculateDistanceToSwim(numberOfLapsToSwimLong, poolLength);
+    _distancesSwumLong.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize distancesSwumLong
+    _lapTimesLong.addAll(List.generate(swimmerNames.length, (index) => [])); // Initialize lapTimesLong
+    _finalTimesLong.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize finalTimesLong
   }
 
   List<int> get millisecondsList => _millisecondsList;
-  List<List<int>> get lapTimes => _lapTimes; // Add getter for lapTimes
-  List<int> get finalTimes => _finalTimes; // Add getter for finalTimes
+  List<List<int>> get lapTimesLong => _lapTimesLong; // Rename getter
+  List<int> get finalTimesLong => _finalTimesLong; // Rename getter
 
   void _initializeTimers() {
     _millisecondsList = List<int>.filled(swimmerNames.length, 0, growable: true);
     _timers = List<Timer?>.filled(swimmerNames.length, null, growable: true);
+    _distancesSwumLong.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize distancesSwumLong
+    _lapTimesLong.addAll(List.generate(swimmerNames.length, (index) => [])); // Initialize lapTimesLong
+    _finalTimesLong.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize finalTimesLong
   }
 
   void reorderTimers(int oldIndex, int newIndex) {
@@ -46,7 +49,7 @@ class UserData extends ChangeNotifier {
   }
 
   void startTimer(int index) {
-    if (_distancesSwum[index] < distanceToSwim) { // Check if distance swum is less than selected distance
+    if (_distancesSwumLong[index] < distanceToSwimLong) { // Use distancesSwumLong
       _timers[index]?.cancel();
       _timers[index] = Timer.periodic(const Duration(milliseconds: 100), (timer) { // Adjusted to 100 milliseconds
         _millisecondsList[index] += 100; // Adjusted to 100 milliseconds
@@ -57,21 +60,21 @@ class UserData extends ChangeNotifier {
 
   void stopTimer(int index) {
     _timers[index]?.cancel();
-    _finalTimes[index] = _millisecondsList[index]; // Save final time
+    _finalTimesLong[index] = _millisecondsList[index]; // Save final time to finalTimesLong
     notifyListeners();
   }
 
   void resetTimer(int index) {
     _timers[index]?.cancel();
     _millisecondsList[index] = 0;
-    _distancesSwum[index] = 0; // Reset distance swum
-    _lapTimes[index].clear(); // Reset lap times
-    _finalTimes[index] = 0; // Reset final time
+    _distancesSwumLong[index] = 0; // Reset distancesSwumLong
+    _lapTimesLong[index].clear(); // Reset lapTimesLong
+    _finalTimesLong[index] = 0; // Reset finalTimesLong
     notifyListeners();
   }
 
   void saveLapTime(int index, int milliseconds) {
-    _lapTimes[index].add(milliseconds); // Save lap time
+    _lapTimesLong[index].add(milliseconds); // Save lap time to lapTimesLong
     notifyListeners();
   }
 
@@ -84,7 +87,7 @@ class UserData extends ChangeNotifier {
 
   void updatePoolLength(int length) {
     poolLength = length; // Update poolLength
-    calculateDistanceToSwim(numberOfLapsToSwim, length);
+    calculateDistanceToSwim(numberOfLapsToSwimLong, length);
     notifyListeners();
   }
 
@@ -100,20 +103,20 @@ class UserData extends ChangeNotifier {
       swimmerNames.add(name);
       _millisecondsList.add(0);
       _timers.add(null);
-      _distancesSwum.add(0); // Add initial distance swum
-      _lapTimes.add([]); // Add initial lap times
-      _finalTimes.add(0); // Add initial final time
+      _distancesSwumLong.add(0); // Add initial distancesSwumLong
+      _lapTimesLong.add([]); // Add initial lapTimesLong
+      _finalTimesLong.add(0); // Add initial finalTimesLong
     }
     notifyListeners();
   }
 
-  void updateNumberOfLapsToSwim(int laps) { // Add this method
-    numberOfLapsToSwim = laps;
+  void updateNumberOfLapsToSwimLong(int laps) { // Rename method
+    numberOfLapsToSwimLong = laps;
     notifyListeners();
   }
 
-  void updateDistanceToSwim(int distance) { // Add this method
-    distanceToSwim = distance;
+  void updateDistanceToSwimLong(int distance) { // Rename method
+    distanceToSwimLong = distance;
     notifyListeners();
   }
 
@@ -124,8 +127,8 @@ class UserData extends ChangeNotifier {
       'selectedUnit': selectedUnit,
       'selectedLanes': selectedLanes,
       'poolLength': poolLength,
-      'numberOfLapsToSwim': numberOfLapsToSwim, // Add this property
-      'distanceToSwim': distanceToSwim, // Add this property
+      'numberOfLapsToSwimLong': numberOfLapsToSwimLong, // Rename property
+      'distanceToSwimLong': distanceToSwimLong, // Rename property
     };
   }
 
@@ -133,7 +136,7 @@ class UserData extends ChangeNotifier {
     selectedUnit = null;
     selectedLanes = 1;
     poolLength = 25; // Reset pool length to default integer value
-    distanceToSwim = 200; // Reset distanceToSwim to default value
+    distanceToSwimLong = 200; // Reset distanceToSwimLong to default value
     notifyListeners();
   }
 
@@ -144,11 +147,8 @@ class UserData extends ChangeNotifier {
     notifyListeners();
   }
 
-  void calculateDistanceToSwim(int laps, int poolLength) {
-    distanceToSwim = (laps * poolLength).ceil();
-// numberOfLaps = (distanceToSwim / 2).ceil();
-// numberOfLaps = (distanceToSwim / 2).ceil();
-// numberOfLaps = (distanceToSwim / 2).ceil();
+  void calculateDistanceToSwim(int laps, int poolLength) { // Update to use numberOfLapsToSwimLong
+    distanceToSwimLong = (laps * poolLength).ceil();
     notifyListeners();
   }
 }

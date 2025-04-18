@@ -17,12 +17,12 @@ class TimerScreen extends StatefulWidget {
 }
 
 class TimerScreenState extends State<TimerScreen> {
-  int _distanceToSwim = 200; // Change variable name
+  int _distanceToSwimLong = 200; // Change variable name
   final List<GlobalKey<PlayButtonState>> _playButtonKeys = [];
   final List<bool> _highlighted = [];
-  final List<int> _lapTimes = [];
+  final List<int> _lapTimesLong = []; // Rename from _lapTimes
   final List<Color> _borderColors = [];
-  final List<int> _distancesSwum = [];
+  final List<int> _distancesSwumLong = []; // Rename from _distancesSwum
 
   @override
   void initState() {
@@ -30,9 +30,9 @@ class TimerScreenState extends State<TimerScreen> {
     final userData = Provider.of<UserData>(context, listen: false);
     _playButtonKeys.addAll(List.generate(userData.swimmerNames.length, (index) => GlobalKey<PlayButtonState>()));
     _highlighted.addAll(List.generate(userData.swimmerNames.length, (index) => false));
-    _lapTimes.addAll(List.generate(userData.swimmerNames.length, (index) => 0));
+    _lapTimesLong.addAll(List.generate(userData.swimmerNames.length, (index) => 0));
     _borderColors.addAll(List.generate(userData.swimmerNames.length, (index) => Colors.blue));
-    _distancesSwum.addAll(List.generate(userData.swimmerNames.length, (index) => 0));
+    _distancesSwumLong.addAll(List.generate(userData.swimmerNames.length, (index) => 0));
   }
 
   @override
@@ -40,22 +40,22 @@ class TimerScreenState extends State<TimerScreen> {
     super.didChangeDependencies();
     final userData = Provider.of<UserData>(context, listen: false);
     setState(() {
-      _distanceToSwim = userData.distanceToSwim; // Update distanceToSwim when returning to the screen
+      _distanceToSwimLong = userData.distanceToSwimLong; // Update distanceToSwim when returning to the screen
     });
   }
 
   void _handleLapPress(int index, int milliseconds) {
     setState(() {
       _highlighted[index] = true;
-      _lapTimes[index] = milliseconds;
+      _lapTimesLong[index] = milliseconds;
       _borderColors[index] = Colors.green;
       final int poolLength = Provider.of<UserData>(context, listen: false).poolLength;
-      _distancesSwum[index] += poolLength * 2; // Increment by poolLength * 2
+      _distancesSwumLong[index] += poolLength * 2; // Use distancesSwumLong
 
       final userData = Provider.of<UserData>(context, listen: false);
-      userData.saveLapTime(index, milliseconds);
+      userData.saveLapTime(index, milliseconds); // Save lap time to lapTimesLong
 
-      if (_distancesSwum[index] >= _distanceToSwim) { // Change variable name
+      if (_distancesSwumLong[index] >= _distanceToSwimLong) { // Use distancesSwumLong
         _playButtonKeys[index].currentState?.stopTimer();
         userData.stopTimer(index);
         _borderColors[index] = Colors.red;
@@ -65,19 +65,19 @@ class TimerScreenState extends State<TimerScreen> {
     Future.delayed(const Duration(seconds: 3), () {
       setState(() {
         _highlighted[index] = false;
-        if (_distancesSwum[index] < _distanceToSwim) { // Change variable name
+        if (_distancesSwumLong[index] < _distanceToSwimLong) { // Use distancesSwumLong
           _borderColors[index] = Colors.blue;
         }
       });
     });
   }
 
-  void updateDistanceToSwim(int distance) { // Renamed method
+  void updateDistanceToSwim(int distance) {
     setState(() {
-      _distanceToSwim = distance;
+      _distanceToSwimLong = distance;
     });
     final userData = Provider.of<UserData>(context, listen: false);
-    userData.calculateDistanceToSwim(distance, userData.poolLength);
+    userData.calculateDistanceToSwim(distance, userData.poolLength); // Update to use distanceToSwimLong
   }
 
   void _resetTimer(int index) {
@@ -86,8 +86,8 @@ class TimerScreenState extends State<TimerScreen> {
     final userData = Provider.of<UserData>(context, listen: false);
     userData.resetTimer(index);
     setState(() {
-      _distancesSwum[index] = 0;
-      _lapTimes[index] = 0; // Reset lap time
+      _distancesSwumLong[index] = 0;
+      _lapTimesLong[index] = 0; // Reset lap time
       _borderColors[index] = Colors.blue; // Reset border color to blue
     });
   }
@@ -107,20 +107,20 @@ class TimerScreenState extends State<TimerScreen> {
             children: [
               const Text('Number of Laps to Swim: '), // Add label
               NumberOfLapsToSwim(
-                initialValue: userData.numberOfLapsToSwim, // Use persisted value
+                initialValue: userData.numberOfLapsToSwimLong, // Update to use numberOfLapsToSwimLong
                 onChanged: (newValue) {
                   setState(() {
-                    userData.updateNumberOfLapsToSwim(newValue); // Persist the value
-                    _distanceToSwim = userData.poolLength * newValue; // Change variable name
-                    userData.calculateDistanceToSwim(newValue, userData.poolLength); // Update distance to swim
+                    userData.updateNumberOfLapsToSwimLong(newValue); // Update to use numberOfLapsToSwimLong
+                    _distanceToSwimLong = userData.poolLength * newValue;
+                    userData.calculateDistanceToSwim(newValue, userData.poolLength);
                   });
                 },
               ),
             ],
           ),
           DistanceSelector(
-            distanceToSwim: _distanceToSwim,
-            onDistanceSelected: updateDistanceToSwim, // Updated method name
+            distanceToSwim: userData.distanceToSwimLong, // Update to use distanceToSwimLong
+            onDistanceSelected: updateDistanceToSwim,
           ),
           Expanded(
             child: ReorderableListView(
@@ -138,12 +138,12 @@ class TimerScreenState extends State<TimerScreen> {
                   _playButtonKeys.insert(newIndex, key);
                   final bool highlighted = _highlighted.removeAt(oldIndex);
                   _highlighted.insert(newIndex, highlighted);
-                  final int lapTime = _lapTimes.removeAt(oldIndex);
-                  _lapTimes.insert(newIndex, lapTime);
+                  final int lapTime = _lapTimesLong.removeAt(oldIndex);
+                  _lapTimesLong.insert(newIndex, lapTime);
                   final Color borderColor = _borderColors.removeAt(oldIndex);
                   _borderColors.insert(newIndex, borderColor);
-                  final int distanceSwum = _distancesSwum.removeAt(oldIndex);
-                  _distancesSwum.insert(newIndex, distanceSwum);
+                  final int distanceSwum = _distancesSwumLong.removeAt(oldIndex);
+                  _distancesSwumLong.insert(newIndex, distanceSwum);
                 });
               },
               children: <Widget>[
@@ -156,30 +156,30 @@ class TimerScreenState extends State<TimerScreen> {
                         PlayButton(
                           key: _playButtonKeys[index],
                           onPressed: () {
-                            if (_distancesSwum[index] < _distanceToSwim) { // Change variable name
+                            if (_distancesSwumLong[index] < _distanceToSwimLong) { // Change variable name
                               userData.startTimer(index);
                             }
                           },
                           onTimeUpdate: (milliseconds) {
                             setState(() {
                               if (!_highlighted[index]) {
-                                _lapTimes[index] = milliseconds;
+                                _lapTimesLong[index] = milliseconds;
                               }
                             });
                           },
                           onLapPressed: (milliseconds) => _handleLapPress(index, milliseconds),
-                          canStart: _distancesSwum[index] < _distanceToSwim, // Change variable name
+                          canStart: _distancesSwumLong[index] < _distanceToSwimLong, // Change variable name
                         ),
                         Container(
                           color: _highlighted[index] ? Colors.blue : Colors.transparent,
                           child: TimeDisplay(
-                            milliseconds: _highlighted[index] ? _lapTimes[index] : userData.millisecondsList[index], // Display final time if available
+                            milliseconds: _highlighted[index] ? _lapTimesLong[index] : userData.millisecondsList[index], // Display final time if available
                             borderColor: _borderColors[index],
                             borderWidth: 2.0, // Ensure consistent border width
                             borderRadius: BorderRadius.circular(10.0), // Ensure consistent border radius
                           ),
                         ),
-                        DistanceSwum(distance: _distancesSwum[index]),
+                        DistanceSwum(distance: _distancesSwumLong[index]), // Use distancesSwumLong
                         ResetButton(onPressed: () => _resetTimer(index)),
                       ],
                     ),
