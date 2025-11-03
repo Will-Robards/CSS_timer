@@ -53,9 +53,10 @@ class TimerScreenState extends State<TimerScreen> {
       _distancesSwumLong[index] += poolLength * 2; // Use distancesSwumLong
 
       final userData = Provider.of<UserData>(context, listen: false);
-      userData.saveLapTime(index, milliseconds); // Save lap time to lapTimesLong
+      userData.saveLapTimeLong(index, milliseconds); // Use saveLapTimeLong for long swim lap times
+      userData.incrementDistanceSwumLong(index, poolLength * 2); // Use model to increment
 
-      if (_distancesSwumLong[index] >= _distanceToSwimLong) { // Use distancesSwumLong
+      if (userData.distancesSwumLong[index] >= _distanceToSwimLong) {
         _playButtonKeys[index].currentState?.stopTimer();
         userData.stopTimer(index);
         _borderColors[index] = Colors.red;
@@ -63,9 +64,10 @@ class TimerScreenState extends State<TimerScreen> {
     });
 
     Future.delayed(const Duration(seconds: 3), () {
+      final userData = Provider.of<UserData>(context, listen: false);
       setState(() {
         _highlighted[index] = false;
-        if (_distancesSwumLong[index] < _distanceToSwimLong) { // Use distancesSwumLong
+        if (userData.distancesSwumLong[index] < _distanceToSwimLong) {
           _borderColors[index] = Colors.blue;
         }
       });
@@ -85,10 +87,10 @@ class TimerScreenState extends State<TimerScreen> {
     _playButtonKeys[index].currentState?.resetButton();
     final userData = Provider.of<UserData>(context, listen: false);
     userData.resetTimer(index);
+    userData.resetDistanceSwumLong(index); // Only reset on button press
     setState(() {
-      _distancesSwumLong[index] = 0;
-      _lapTimesLong[index] = 0; // Reset lap time
-      _borderColors[index] = Colors.blue; // Reset border color to blue
+      _lapTimesLong[index] = 0;
+      _borderColors[index] = Colors.blue;
     });
   }
 
@@ -102,6 +104,16 @@ class TimerScreenState extends State<TimerScreen> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 6.0, bottom: 4.0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Pool Length: ${Provider.of<UserData>(context).poolLength} ${Provider.of<UserData>(context).selectedUnit ?? 'm'}',
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -155,8 +167,10 @@ class TimerScreenState extends State<TimerScreen> {
                         Expanded(child: SwimmerName(name: userData.swimmerNames[index])),
                         PlayButton(
                           key: _playButtonKeys[index],
+                          isRunning: userData.isTimerRunningLong[index],
+                          milliseconds: userData.millisecondsList[index], // Pass model value
                           onPressed: () {
-                            if (_distancesSwumLong[index] < _distanceToSwimLong) { // Change variable name
+                            if (userData.distancesSwumLong[index] < _distanceToSwimLong) {
                               userData.startTimer(index);
                             }
                           },
@@ -167,8 +181,8 @@ class TimerScreenState extends State<TimerScreen> {
                               }
                             });
                           },
-                          onLapPressed: (milliseconds) => _handleLapPress(index, milliseconds),
-                          canStart: _distancesSwumLong[index] < _distanceToSwimLong, // Change variable name
+                          onLapPressed: (milliseconds) => _handleLapPress(index, userData.millisecondsList[index]), // Use model value
+                          canStart: userData.distancesSwumLong[index] < _distanceToSwimLong,
                         ),
                         Container(
                           color: _highlighted[index] ? Colors.blue : Colors.transparent,
@@ -179,7 +193,7 @@ class TimerScreenState extends State<TimerScreen> {
                             borderRadius: BorderRadius.circular(10.0), // Ensure consistent border radius
                           ),
                         ),
-                        DistanceSwum(distance: _distancesSwumLong[index]), // Use distancesSwumLong
+                        DistanceSwum(distance: userData.distancesSwumLong[index]), // Use model
                         ResetButton(onPressed: () => _resetTimer(index)),
                       ],
                     ),

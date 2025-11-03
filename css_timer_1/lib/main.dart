@@ -5,6 +5,7 @@ import 'screens/pool_details.dart';
 import 'screens/user_details.dart';
 import 'screens/timer_long.dart';
 import 'screens/results.dart'; // Add this import
+import 'screens/timer_short.dart'; // Add this import
 
 void main() {
   runApp(const MyApp());
@@ -39,7 +40,8 @@ class HomePage extends StatelessWidget {
           PoolDetails(title: 'CSS Timer - Pool Details'),
           UserDetails(),
           TimerScreen(),
-          ResultsScreen(), // Add this screen
+          TimerShortScreen(), // Add this screen
+          ResultsScreen(),
         ],
       ),
     );

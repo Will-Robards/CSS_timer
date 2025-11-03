@@ -13,20 +13,32 @@ class ResultsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Results'),
       ),
-      body: ListView.builder(
-        itemCount: userData.swimmerNames.length,
-        itemBuilder: (context, index) {
-          return ListTile(
-            title: Text(userData.swimmerNames[index]),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${userData.distanceToSwimLong}m: ${_formatTime(userData.finalTimesLong[index])}'),
-                Text('${userData.numberOfLapsToSwimLong} Laps: ${_formatTime(userData.finalTimesLong[index])}'),
+      body: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columns: [
+            const DataColumn(label: Text('Swimmer')),
+            DataColumn(label: Text('${userData.distanceToSwimLong}m Time')), // Long swim distance
+            DataColumn(label: Text('${userData.distanceToSwimShort}m Time')), // Short swim distance
+            const DataColumn(label: Text('CSS Time')),
+          ],
+          rows: List<DataRow>.generate(
+            userData.swimmerNames.length,
+            (index) => DataRow(
+              cells: [
+                DataCell(Text(userData.swimmerNames[index])), // Swimmer name
+                DataCell(Text(_formatTime(userData.finalTimesLong[index]))), // Long swim time
+                DataCell(Text(_formatTime(userData.millisecondsListShort[index]))), // Short swim time
+                DataCell(Text(_calculateCSS(
+                  userData.finalTimesLong[index],
+                  userData.millisecondsListShort[index],
+                  userData.distanceToSwimLong,
+                  userData.distanceToSwimShort,
+                ))), // CSS time
               ],
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
@@ -36,5 +48,13 @@ class ResultsScreen extends StatelessWidget {
     final seconds = ((milliseconds % 60000) ~/ 1000).toString().padLeft(2, '0');
     final millis = ((milliseconds % 1000) ~/ 10).toString().padLeft(2, '0');
     return '$minutes:$seconds:$millis';
+  }
+
+  String _calculateCSS(int longTime, int shortTime, int longDistance, int shortDistance) {
+    if (longTime == 0 || shortTime == 0 || longDistance == 0 || shortDistance == 0) {
+      return 'N/A';
+    }
+    final css = (longTime - shortTime) / (longDistance - shortDistance) * 100;
+    return '${css.toStringAsFixed(2)} s/100';
   }
 }

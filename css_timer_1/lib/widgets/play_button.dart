@@ -6,6 +6,8 @@ class PlayButton extends StatefulWidget {
   final ValueChanged<int> onTimeUpdate; // Add this parameter
   final ValueChanged<int> onLapPressed; // Change this parameter to pass the current time
   final bool canStart; // Add canStart parameter
+  final bool isRunning;
+  final int milliseconds;
 
   const PlayButton({
     super.key,
@@ -13,6 +15,8 @@ class PlayButton extends StatefulWidget {
     required this.onTimeUpdate,
     required this.onLapPressed, // Change this parameter to pass the current time
     required this.canStart, // Add canStart parameter
+    this.isRunning = false,
+    this.milliseconds = 0,
   });
 
   @override
@@ -24,13 +28,31 @@ class PlayButtonState extends State<PlayButton> { // Make class public
   int _milliseconds = 0;
   bool _isRunning = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _isRunning = widget.isRunning;
+    _milliseconds = widget.milliseconds; // Restore from model
+  }
+
+  @override
+  void didUpdateWidget(covariant PlayButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.milliseconds != oldWidget.milliseconds) {
+      _milliseconds = widget.milliseconds; // Sync with model on update
+    }
+    if (widget.isRunning != oldWidget.isRunning) {
+      _isRunning = widget.isRunning;
+    }
+  }
+
   void _startTimer() {
-    _timer?.cancel(); // Cancel any existing timer
+    _timer?.cancel();
     _isRunning = true;
     _timer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
       setState(() {
         _milliseconds += 100;
-        widget.onTimeUpdate(_milliseconds); // Update time
+        widget.onTimeUpdate(_milliseconds);
       });
     });
   }
@@ -69,8 +91,7 @@ class PlayButtonState extends State<PlayButton> { // Make class public
           icon: Icon(_isRunning ? Icons.flag : Icons.play_arrow), // Display play triangle when timer has not yet started
           onPressed: () {
             if (_isRunning) {
-              widget.onLapPressed(_milliseconds); // Pass the current time
-              // Do not stop the timer here
+              widget.onLapPressed(_milliseconds); // Use current value
             } else if (widget.canStart) { // Check if the timer can start
               widget.onPressed();
               if (!_isRunning) {
