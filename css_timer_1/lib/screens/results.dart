@@ -26,15 +26,23 @@ class ResultsScreen extends StatelessWidget {
             userData.swimmerNames.length,
             (index) => DataRow(
               cells: [
-                DataCell(Text(userData.swimmerNames[index])), // Swimmer name
-                DataCell(Text(_formatTime(userData.finalTimesLong[index]))), // Long swim time
-                DataCell(Text(_formatTime(userData.millisecondsListShort[index]))), // Short swim time
+                DataCell(Text(userData.swimmerNames[index])),
+                DataCell(Text(_formatTime(
+                  userData.isTimerRunningLong[index]
+                      ? userData.millisecondsList[index]
+                      : userData.finalTimesLong[index]
+                ))), // Show live time if running
+                DataCell(Text(_formatTime(
+                  userData.isTimerRunningShort[index]
+                      ? userData.millisecondsListShort[index]
+                      : userData.millisecondsListShort[index]
+                ))), // Already live for short swim
                 DataCell(Text(_calculateCSS(
                   userData.finalTimesLong[index],
                   userData.millisecondsListShort[index],
                   userData.distanceToSwimLong,
                   userData.distanceToSwimShort,
-                ))), // CSS time
+                ))),
               ],
             ),
           ),
@@ -54,7 +62,12 @@ class ResultsScreen extends StatelessWidget {
     if (longTime == 0 || shortTime == 0 || longDistance == 0 || shortDistance == 0) {
       return 'N/A';
     }
-    final css = (longTime - shortTime) / (longDistance - shortDistance) * 100;
-    return '${css.toStringAsFixed(2)} s/100';
+    final distanceDiff = longDistance - shortDistance;
+    if (distanceDiff == 0) return 'N/A';
+    final cssSecondsPerMeter = (longTime - shortTime) / 1000 / distanceDiff;
+    final cssSecondsPer100m = cssSecondsPerMeter * 100;
+    final minutes = cssSecondsPer100m ~/ 60;
+    final seconds = (cssSecondsPer100m % 60).round().toString().padLeft(2, '0');
+    return '$minutes:$seconds /100m';
   }
 }
