@@ -40,8 +40,8 @@ class HomePage extends StatelessWidget {
           PoolDetails(title: 'CSS Timer - Pool Details'),
           UserDetails(),
           TimerScreen(),
-          TimerShortScreen(), // Add this screen
-          ResultsScreen(),
+          TimerShortScreen(),
+          ResultsScreen(), // ResultsScreen is a child of PageView
         ],
       ),
     );

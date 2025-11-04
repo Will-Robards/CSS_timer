@@ -71,6 +71,13 @@ class _ResultsScreenState extends State<ResultsScreen> {
             onPressed: () => exportResults(context, userData),
           ),
         ],
+        // Remove the leading arrow to allow swipe navigation
+        // leading: IconButton(
+        //   icon: const Icon(Icons.arrow_back),
+        //   onPressed: () {
+        //     Navigator.of(context).maybePop();
+        //   },
+        // ),
       ),
       body: Column(
         children: [
@@ -83,6 +90,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   DataColumn(label: Text('${userData.distanceToSwimLong}m Time')),
                   DataColumn(label: Text('${userData.distanceToSwimShort}m Time')),
                   const DataColumn(label: Text('CSS Time')),
+                  const DataColumn(label: Text('Long Lap Times')),
+                  const DataColumn(label: Text('Short Lap Times')),
                 ],
                 rows: List<DataRow>.generate(
                   userData.swimmerNames.length,
@@ -105,6 +114,36 @@ class _ResultsScreenState extends State<ResultsScreen> {
                         userData.distanceToSwimLong,
                         userData.distanceToSwimShort,
                       ))),
+                      DataCell(
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: userData.lapTimesLong[index]
+                                .map((ms) => Text(
+                                      _formatTime(ms),
+                                      style: const TextStyle(fontSize: 10, height: 1.1),
+                                    ))
+                                .toList(),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: userData.lapTimesShort[index]
+                                .map((ms) => Text(
+                                      _formatTime(ms),
+                                      style: const TextStyle(fontSize: 10, height: 1.1),
+                                    ))
+                                .toList(),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
