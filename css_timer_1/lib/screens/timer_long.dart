@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:math';
 import '../models/user_data.dart';
 import '../widgets/play_button.dart';
 import '../widgets/swimmer_name.dart';
@@ -28,6 +29,13 @@ class TimerScreenState extends State<TimerScreen> {
   void initState() {
     super.initState();
     final userData = Provider.of<UserData>(context, listen: false);
+    // Only set default if not changed by user
+    if (userData.numberOfLapsToSwimLong == 2) {
+      int lapsFor400 = max(2, ((400 / userData.poolLength).round() / 2).round() * 2);
+      userData.updateNumberOfLapsToSwimLong(lapsFor400);
+      userData.calculateDistanceToSwim(lapsFor400, userData.poolLength);
+    }
+    _distanceToSwimLong = userData.distanceToSwimLong;
     _playButtonKeys.addAll(List.generate(userData.swimmerNames.length, (index) => GlobalKey<PlayButtonState>()));
     _highlighted.addAll(List.generate(userData.swimmerNames.length, (index) => false));
     _lapTimesLong.addAll(List.generate(userData.swimmerNames.length, (index) => 0));

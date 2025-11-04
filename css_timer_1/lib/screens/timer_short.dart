@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/user_data.dart';
@@ -28,6 +29,13 @@ class TimerShortScreenState extends State<TimerShortScreen> {
   void initState() {
     super.initState();
     final userData = Provider.of<UserData>(context, listen: false);
+    // Only set default if not changed by user
+    if (userData.numberOfLapsToSwimShort == 2) {
+      int lapsFor200 = max(2, ((200 / userData.poolLength).round() / 2).round() * 2); // Ensure even laps, minimum 2
+      userData.updateNumberOfLapsToSwimShort(lapsFor200);
+      userData.calculateDistanceToSwimShort(lapsFor200, userData.poolLength);
+    }
+    _distanceToSwimShort = userData.distanceToSwimShort;
     _playButtonKeys.addAll(List.generate(userData.swimmerNames.length, (index) => GlobalKey<PlayButtonState>()));
     _highlighted.addAll(List.generate(userData.swimmerNames.length, (index) => false));
     _lapTimesShort.addAll(List.generate(userData.swimmerNames.length, (index) => 0));
