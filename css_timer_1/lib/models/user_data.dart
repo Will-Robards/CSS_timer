@@ -16,6 +16,7 @@ class UserData extends ChangeNotifier {
   final List<int> _distancesSwumLong = [];
   final List<int> _distancesSwumShort = []; // Add property for short swim distances
   final List<List<int>> _lapTimesLong = []; // Rename from _lapTimes
+  final List<List<int>> _lapTimesShort = []; // Add lapTimesShort for short swim
   final List<int> _finalTimesLong = []; // Rename from _finalTimes
   int distanceToSwimShort = 100; // Add property for short swim distance
   int numberOfLapsToSwimShort = 2; // Add property for short swim laps
@@ -42,6 +43,7 @@ class UserData extends ChangeNotifier {
   List<int> get millisecondsList => _millisecondsList;
   List<int> get millisecondsListShort => _millisecondsListShort; // Add getter for short swim milliseconds list
   List<List<int>> get lapTimesLong => _lapTimesLong; // Rename getter
+  List<List<int>> get lapTimesShort => _lapTimesShort; // Getter for short swim lap times
   List<int> get finalTimesLong => _finalTimesLong; // Rename getter
   List<int> get distancesSwumLong => _distancesSwumLong; // Add getter for long swim distances
   List<int> get distancesSwumShort => _distancesSwumShort; // Add getter for short swim distances
@@ -92,14 +94,12 @@ class UserData extends ChangeNotifier {
 
   void _initializeTimers() {
     _millisecondsList = List<int>.filled(swimmerNames.length, 0, growable: true);
-    _millisecondsListShort = List<int>.filled(swimmerNames.length, 0, growable: true); // Initialize short swim list
+    _millisecondsListShort = List<int>.filled(swimmerNames.length, 0, growable: true);
     _timers = List<Timer?>.filled(swimmerNames.length, null, growable: true);
-    _distancesSwumLong.clear();
-    _distancesSwumLong.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize distancesSwumLong
-    _distancesSwumShort.clear();
-    _distancesSwumShort.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize distancesSwumShort
-    _lapTimesLong.addAll(List.generate(swimmerNames.length, (index) => [])); // Initialize lapTimesLong
-    _finalTimesLong.addAll(List.generate(swimmerNames.length, (index) => 0)); // Initialize finalTimesLong
+    _distancesSwumLong.addAll(List.generate(swimmerNames.length, (index) => 0));
+    _lapTimesLong.addAll(List.generate(swimmerNames.length, (index) => []));
+    _lapTimesShort.addAll(List.generate(swimmerNames.length, (index) => [])); // Initialize lapTimesShort
+    _finalTimesLong.addAll(List.generate(swimmerNames.length, (index) => 0));
     _isTimerRunningLong.clear();
     _isTimerRunningLong.addAll(List.generate(swimmerNames.length, (index) => false));
     _isTimerRunningShort.clear();
@@ -171,8 +171,8 @@ class UserData extends ChangeNotifier {
     notifyListeners();
   }
 
-  void saveLapTimeShort(int index, int milliseconds) { // Add method for short swim lap times
-    _lapTimesLong[index].add(milliseconds); // Save lap time for short swim
+  void saveLapTimeShort(int index, int milliseconds) { // Update to save to lapTimesShort
+    _lapTimesShort[index].add(milliseconds);
     notifyListeners();
   }
 
@@ -204,8 +204,9 @@ class UserData extends ChangeNotifier {
       _millisecondsListShort.add(0);
       _timers.add(null);
       _distancesSwumLong.add(0);
-      _distancesSwumShort.add(0);
+      _distancesSwumShort.add(0); // Ensure short swim distances are extended
       _lapTimesLong.add([]);
+      _lapTimesShort.add([]); // Ensure short swim lap times are extended
       _finalTimesLong.add(0);
       _isTimerRunningLong.add(false);
       _isTimerRunningShort.add(false);

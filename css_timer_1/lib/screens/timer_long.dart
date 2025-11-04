@@ -172,37 +172,62 @@ class TimerScreenState extends State<TimerScreen> {
                     key: ValueKey(userData.swimmerNames[index]),
                     title: Row(
                       children: [
-                        Expanded(child: SwimmerName(name: userData.swimmerNames[index])),
-                        PlayButton(
-                          key: _playButtonKeys[index],
-                          isRunning: userData.isTimerRunningLong[index],
-                          milliseconds: userData.millisecondsList[index], // Pass model value
-                          onPressed: () {
-                            if (userData.distancesSwumLong[index] < _distanceToSwimLong) {
-                              userData.startTimer(index);
-                            }
-                          },
-                          onTimeUpdate: (milliseconds) {
-                            setState(() {
-                              if (!_highlighted[index]) {
-                                _lapTimesLong[index] = milliseconds;
-                              }
-                            });
-                          },
-                          onLapPressed: (milliseconds) => _handleLapPress(index, userData.millisecondsList[index]), // Use model value
-                          canStart: userData.distancesSwumLong[index] < _distanceToSwimLong,
-                        ),
-                        Container(
-                          color: _highlighted[index] ? Colors.blue : Colors.transparent,
-                          child: TimeDisplay(
-                            milliseconds: _highlighted[index] ? _lapTimesLong[index] : userData.millisecondsList[index], // Display final time if available
-                            borderColor: _borderColors[index],
-                            borderWidth: 2.0, // Ensure consistent border width
-                            borderRadius: BorderRadius.circular(10.0), // Ensure consistent border radius
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: SwimmerName(name: userData.swimmerNames[index]),
                           ),
                         ),
-                        DistanceSwum(distance: userData.distancesSwumLong[index]), // Use model
-                        ResetButton(onPressed: () => _resetTimer(index)),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: PlayButton(
+                                key: _playButtonKeys[index],
+                                isRunning: userData.isTimerRunningLong[index],
+                                milliseconds: userData.millisecondsList[index],
+                                onPressed: () {
+                                  if (userData.distancesSwumLong[index] < _distanceToSwimLong) {
+                                    userData.startTimer(index);
+                                  }
+                                },
+                                onTimeUpdate: (milliseconds) {
+                                  setState(() {
+                                    if (!_highlighted[index]) {
+                                      _lapTimesLong[index] = milliseconds;
+                                    }
+                                  });
+                                },
+                                onLapPressed: (milliseconds) => _handleLapPress(index, userData.millisecondsList[index]),
+                                canStart: userData.distancesSwumLong[index] < _distanceToSwimLong,
+                              ),
+                            ),
+                            const SizedBox(width: 8), // Small gap
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                color: _highlighted[index] ? Colors.blue : Colors.transparent,
+                                child: TimeDisplay(
+                                  milliseconds: _highlighted[index] ? _lapTimesLong[index] : userData.millisecondsList[index],
+                                  borderColor: _borderColors[index],
+                                  borderWidth: 2.0,
+                                  borderRadius: BorderRadius.circular(10.0),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8), // Small gap
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: DistanceSwum(distance: userData.distancesSwumLong[index]),
+                            ),
+                            const SizedBox(width: 8), // Small gap
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: ResetButton(onPressed: () => _resetTimer(index)),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
