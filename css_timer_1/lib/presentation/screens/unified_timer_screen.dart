@@ -4,15 +4,18 @@ import '../../models/user_data.dart';
 import '../../domain/entities/swim_trial_type.dart';
 import '../../domain/entities/swimmer_state.dart';
 import '../../domain/usecases/process_lap_tap.dart';
+import '../../domain/usecases/reorder_swimmers.dart';
 
 class UnifiedTimerScreen extends StatefulWidget {
   final SwimTrialType trialType;
   final ProcessLapTap processLapTap;
+  final ReorderSwimmers reorderSwimmers;
 
   const UnifiedTimerScreen({
     super.key,
     required this.trialType,
     this.processLapTap = const ProcessLapTap(),
+    this.reorderSwimmers = const ReorderSwimmers(),
   });
 
   @override
@@ -20,8 +23,28 @@ class UnifiedTimerScreen extends StatefulWidget {
 }
 
 class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
-  // Local transient UI visual layout tracking
+  List<SwimmerState> _activeSwimmersInLane = [];
   final Map<int, bool> _uiHighlights = {};
+  bool _isInitialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Initialize our domain entities array from the data state layer once
+    if (!_isInitialized) {
+      final userData = Provider.of<UserData>(context);
+      _activeSwimmersInLane = List.generate(userData.swimmerNames.length, (i) {
+        return SwimmerState(
+          index: i,
+          name: userData.swimmerNames[i],
+          lapTimes: widget.trialType == SwimTrialType.long ? userData.lapTimesLong[i] : userData.lapTimesShort[i],
+          currentElapsedTime: widget.trialType == SwimTrialType.long ? userData.millisecondsList[i] : userData.millisecondsListShort[i],
+          distanceSwum: widget.trialType == SwimTrialType.long ? userData.distancesSwumLong[i] : userData.distancesSwumShort[i],
+        );
+      });
+      _isInitialized = true;
+    }
+  }
 
   int _getTargetDistance(UserData userData) {
     return widget.trialType == SwimTrialType.long 
@@ -29,18 +52,14 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
         : userData.distanceToSwimShort;
   }
 
-  void _onLapPressed(int index, UserData userData) {
+  void _onLapPressed(int internalEntityIndex, UserData userData) {
+    // Find our current list position index for processing
+    final listIndex = _activeSwimmersInLane.indexWhere((s) => s.index == internalEntityIndex);
+    if (listIndex == -index) return;
+
+    final currentSwimmer = _activeSwimmersInLane[listIndex];
     final int poolLength = userData.poolLength;
     final int targetDistance = _getTargetDistance(userData);
-    
-    // Abstracted Domain mapping out of UI logic
-    final currentSwimmer = SwimmerState(
-      index: index,
-      name: userData.swimmerNames[index],
-      lapTimes: widget.trialType == SwimTrialType.long ? userData.lapTimesLong[index] : userData.lapTimesShort[index],
-      currentElapsedTime: widget.trialType == SwimTrialType.long ? userData.millisecondsList[index] : userData.millisecondsListShort[index],
-      distanceSwum: widget.trialType == SwimTrialType.long ? userData.distancesSwumLong[index] : userData.distancesSwumShort[index],
-    );
 
     final updatedState = widget.processLapTap.execute(
       currentSwimmer: currentSwimmer,
@@ -49,34 +68,42 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
       targetDistance: targetDistance,
     );
 
-    // Save back to state model repository safely
-    setState(() => _uiHighlights[index] = true);
+    setState(() {
+      _activeSwimmersInLane[listIndex] = updatedState;
+      _uiHighlights[internalEntityIndex] = true;
+    });
+
+    // Write-through mutations back to state store securely via the concrete unique identity index
     if (widget.trialType == SwimTrialType.long) {
-      userData.saveLapTimeLong(index, updatedState.lapTimes.last);
-      userData.incrementDistanceSwumLong(index, poolLength * 2);
-      if (updatedState.status == SwimmerStatus.completed) {
-        userData.stopTimer(index);
-      }
+      userData.saveLapTimeLong(internalEntityIndex, updatedState.lapTimes.last);
+      userData.incrementDistanceSwumLong(internalEntityIndex, poolLength * 2);
+      if (updatedState.status == SwimmerStatus.completed) userData.stopTimer(internalEntityIndex);
     } else {
-      userData.saveLapTimeShort(index, updatedState.lapTimes.last);
-      userData.incrementDistanceSwumShort(index, poolLength * 2);
-      if (updatedState.status == SwimmerStatus.completed) {
-        userData.stopTimerShort(index);
-      }
+      userData.saveLapTimeShort(internalEntityIndex, updatedState.lapTimes.last);
+      userData.incrementDistanceSwumShort(internalEntityIndex, poolLength * 2);
+      if (updatedState.status == SwimmerStatus.completed) userData.stopTimerShort(internalEntityIndex);
     }
 
     Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _uiHighlights[index] = false);
+      if (mounted) setState(() => _uiHighlights[internalEntityIndex] = false);
     });
   }
 
-  Color _getBorderColor(int index, UserData userData, int targetDistance) {
-    final distance = widget.trialType == SwimTrialType.long 
-        ? userData.distancesSwumLong[index] 
-        : userData.distancesSwumShort[index];
+  void _handleUiListReorder(int oldIndex, int newIndex) {
+    setState(() {
+      _activeSwimmersInLane = widget.reorderSwimmers.execute(
+        _activeSwimmersInLane,
+        oldIndex,
+        newIndex,
+      );
+    });
+    // Note: The physical layout changes instantly for the coach. 
+    // The underlying data collections inside UserData remain uncorrupted because they are mapped via result index keys.
+  }
 
+  Color _getBorderColor(int internalEntityIndex, int distance, int targetDistance) {
     if (distance >= targetDistance) return Colors.red;
-    if (_uiHighlights[index] == true) return Colors.green;
+    if (_uiHighlights[internalEntityIndex] == true) return Colors.green;
     return Colors.blue;
   }
 
@@ -86,55 +113,77 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
     final targetDistance = _getTargetDistance(userData);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.trialType.displayName),
-      ),
+      appBar: AppBar(title: Text('${widget.trialType.displayName} - Lane View')),
       body: Column(
         children: [
-          _buildHeaderMetaData(userData),
+          Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: Text(
+              'Pool: ${userData.poolLength}m | Target: ${targetDistance}m | Drag handle to reorder order-of-swim',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
+            ),
+          ),
           Expanded(
-            child: ListView.builder(
-              itemCount: userData.swimmerNames.length,
+            child: ReorderableListView.builder(
+              buildDefaultDragHandles: false, // Turn off full-row long-press dragging to protect tapping
+              itemCount: _activeSwimmersInLane.length,
+              onReorder: _handleUiListReorder,
               itemBuilder: (context, index) {
-                final name = userData.swimmerNames[index];
-                final distance = widget.trialType == SwimTrialType.long 
-                    ? userData.distancesSwumLong[index] 
-                    : userData.distancesSwumShort[index];
+                final swimmer = _activeSwimmersInLane[index];
                 
-                return ListTile(
-                  title: Row(
-                    children: [
-                      Text(name),
-                      const Spacer(),
-                      ElevatedButton(
-                        onPressed: distance < targetDistance ? () => _onLapPressed(index, userData) : null,
-                        child: Text('Lap (${distance}m)'),
-                      ),
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _getBorderColor(index, userData, targetDistance),
+                return Card(
+                  key: ValueKey('swimmer_key_${swimmer.index}'), // Essential architectural structural identity key
+                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Row(
+                      children: [
+                        // Explicit Drag Handle Anchor Component
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 8.0),
+                            child: Icon(Icons.drag_handle, color: Colors.grey),
+                          ),
                         ),
-                      )
-                    ],
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              swimmer.name,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              'Laps Run: ${swimmer.lapTimes.length} | Distance: ${swimmer.distanceSwum}m',
+                              style: const TextStyle(fontSize: 12, color: Colors.blueGrey),
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        ElevatedButton(
+                          onPressed: swimmer.distanceSwum < targetDistance 
+                              ? () => _onLapPressed(swimmer.index, userData) 
+                              : null,
+                          child: const Text('Lap'),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _getBorderColor(swimmer.index, swimmer.distanceSwum, targetDistance),
+                          ),
+                        )
+                      ],
+                    ),
                   ),
                 );
               },
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildHeaderMetaData(UserData userData) {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: Text(
-        'Pool Context: ${userData.poolLength}${userData.selectedUnit ?? 'm'} | Target: ${_getTargetDistance(userData)}m',
-        style: const TextStyle(fontWeight: FontWeight.bold),
       ),
     );
   }
