@@ -44,7 +44,16 @@ class _SessionSetupScreenState extends State<SessionSetupScreen> {
     _distanceShortController.dispose();
     super.dispose();
   }
-
+  
+  void _onPoolLengthChanged(String value) {
+    final parsedLength = int.tryParse(value) ?? 0;
+    
+    setState(() {
+      // The entity encapsulates all rounding, snapping, and boundary invariant policies!
+      _config = _config.updatePoolLength(parsedLength);
+    });
+  }
+  
   void _saveAndProceed(UserData userData) {
     if (!_config.isValid) {
       ScaffoldMessenger.of(context).showSnackBar(
