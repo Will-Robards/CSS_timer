@@ -1,11 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../models/user_data.dart'; // Keep until entirely refactored out
+import '../../models/user_data.dart'; 
 import '../../domain/entities/swimmer_test_result.dart';
 import '../../domain/usecases/calculate_css.dart';
 import '../../domain/usecases/format_duration.dart';
-import '../../data/repositories/csv_result_exporter.dart';
 import '../../data/contracts/result_exporter.dart';
 
 class ResultsScreen extends StatefulWidget {
@@ -15,7 +13,7 @@ class ResultsScreen extends StatefulWidget {
 
   const ResultsScreen({
     super.key,
-    this.exporter = const CsvResultExporter(),
+    required this.exporter,
     this.calculateCSS = const CalculateCSS(),
     this.formatter = const FormatDuration(),
   });
@@ -28,6 +26,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
   String? _csvPath;
   bool _isExporting = false;
 
+  /// Pure mapping function transforming legacy parallel lists into domain entities safely
   List<SwimmerTestResult> _mapUserDataToEntities(UserData userData) {
     return List.generate(userData.swimmerNames.length, (i) {
       return SwimmerTestResult(
@@ -42,31 +41,66 @@ class _ResultsScreenState extends State<ResultsScreen> {
     });
   }
 
-  Future<void> _handleExport(List<SwimmerTestResult> results, int longDist, int shortDist) async {
+  Future<void> _exportToDefault(List<SwimmerTestResult> results, int longDist, int shortDist) async {
     if (_isExporting) return;
     setState(() => _isExporting = true);
 
     try {
-      final path = await widget.exporter.export(
+      final path = await widget.exporter.exportToDefaultDownloads(
         results: results,
         longDistance: longDist,
         shortDistance: shortDist,
       );
       setState(() => _csvPath = path);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Results exported to $path')),
-        );
-      }
+      _showFeedback('Saved to Downloads: $path');
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $e')),
-        );
-      }
+      _showFeedback('Failed to save to default location: $e');
     } finally {
       setState(() => _isExporting = false);
     }
+  }
+
+  Future<void> _exportCustomLocation(List<SwimmerTestResult> results, int longDist, int shortDist) async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+
+    try {
+      final path = await widget.exporter.exportToSelectedDirectory(
+        results: results,
+        longDistance: longDist,
+        shortDistance: shortDist,
+      );
+      if (path != null) {
+        setState(() => _csvPath = path);
+        _showFeedback('Saved successfully to: $path');
+      }
+    } catch (e) {
+      _showFeedback('Directory selection save error: $e');
+    } finally {
+      setState(() => _isExporting = false);
+    }
+  }
+
+  Future<void> _shareEmail(List<SwimmerTestResult> results, int longDist, int shortDist) async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+
+    try {
+      await widget.exporter.shareViaEmail(
+        results: results,
+        longDistance: longDist,
+        shortDistance: shortDist,
+      );
+    } catch (e) {
+      _showFeedback('Unable to open share menu: $e');
+    } finally {
+      setState(() => _isExporting = false);
+    }
+  }
+
+  void _showFeedback(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -76,13 +110,28 @@ class _ResultsScreenState extends State<ResultsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Results'),
+        title: const Text('Results Data Table'),
         actions: [
           IconButton(
             icon: _isExporting 
                 ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.download),
-            onPressed: () => _handleExport(results, userData.distanceToSwimLong, userData.distanceToSwimShort),
+                : const Icon(Icons.save_alt),
+            tooltip: 'Save to Default Downloads',
+            onPressed: () => _exportToDefault(results, userData.distanceToSwimLong, userData.distanceToSwimShort),
+          ),
+          IconButton(
+            icon: _isExporting
+                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.folder_open),
+            tooltip: 'Pick Custom Export Folder',
+            onPressed: () => _exportCustomLocation(results, userData.distanceToSwimLong, userData.distanceToSwimShort),
+          ),
+          IconButton(
+            icon: _isExporting
+                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.email_outlined),
+            tooltip: 'Email/Share Results',
+            onPressed: () => _shareEmail(results, userData.distanceToSwimLong, userData.distanceToSwimShort),
           ),
         ],
       ),
@@ -157,7 +206,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
               ),
             )
           : const Text(
-              'Press the download icon to export results as CSV.',
+              'Select an action in the top bar to export or share results.',
               style: TextStyle(fontSize: 14),
             ),
     );
