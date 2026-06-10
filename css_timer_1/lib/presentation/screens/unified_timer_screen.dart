@@ -7,7 +7,8 @@ import '../../domain/entities/pool_config.dart';
 import '../../domain/usecases/process_lap_tap.dart';
 import '../../domain/usecases/reorder_swimmers.dart';
 import '../widgets/distance_swum_display.dart';
-import '../widgets/lap_progress_indicator.dart'; // Our purified custom painter asset
+import '../widgets/lap_progress_indicator.dart';
+import '../widgets/duration_text_view.dart'; // INJECTED: Our newly refactored time widget
 
 class UnifiedTimerScreen extends StatefulWidget {
   final SwimTrialType trialType;
@@ -89,7 +90,6 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
     });
   }
 
-  /// High-Level Operation: Starts or Stops a specific swimmer's stopwatch track
   void _toggleSwimmerTimer(int internalEntityIndex, UserData userData, bool isRunning) {
     if (widget.trialType == SwimTrialType.long) {
       if (isRunning) {
@@ -106,7 +106,6 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
     }
   }
 
-  /// High-Level Operation: Reinitialises a specific swimmer's timeline variables
   void _resetSwimmerTimer(int internalEntityIndex, UserData userData) {
     setState(() {
       final listIndex = _activeSwimmersInLane.indexWhere((s) => s.index == internalEntityIndex);
@@ -120,7 +119,6 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
       _uiHighlights[internalEntityIndex] = false;
     });
 
-    // Invoke infrastructure cleanup routines
     if (widget.trialType == SwimTrialType.long) {
       userData.resetTimerLong(internalEntityIndex); 
     } else {
@@ -169,15 +167,15 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
               itemBuilder: (context, index) {
                 final swimmer = _activeSwimmersInLane[index];
                 
-                // Read execution state flags cleanly out of our data architecture layer
                 final bool isTimerRunning = widget.trialType == SwimTrialType.long
                     ? userData.isTimerRunningLong[swimmer.index]
                     : userData.isTimerRunningShort[swimmer.index];
 
-                // Compute progress arc ratio [0.0 - 100.0]
                 final double completionProgress = targetDistance > 0
                     ? (swimmer.distanceSwum / targetDistance) * 100.0
                     : 0.0;
+
+                final Color visualStatusColor = _getBorderColor(swimmer.index, swimmer.distanceSwum, targetDistance);
 
                 return Card(
                   key: ValueKey('swimmer_key_${swimmer.index}'), 
@@ -194,14 +192,13 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
                           ),
                         ),
                         
-                        // Live geometric progress wheel wrapping around the athlete lane number index
                         Stack(
                           alignment: Alignment.center,
                           children: [
                             LapProgressIndicator(
                               progressPercentage: completionProgress,
                               strokeWidth: 3.0,
-                              indicatorColour: _getBorderColor(swimmer.index, swimmer.distanceSwum, targetDistance),
+                              indicatorColour: visualStatusColor,
                             ),
                             CircleAvatar(
                               radius: 18,
@@ -230,13 +227,20 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
                           ),
                         ),
 
+                        // PLACEMENT VERDICT: The performance data column layout is unified here
+                        DurationTextView(
+                          durationMs: swimmer.currentElapsedTime,
+                          borderColor: visualStatusColor,
+                          borderWidth: 2.0,
+                        ),
+                        const SizedBox(width: 6),
+
                         DistanceSwumDisplay(
                           distance: swimmer.distanceSwum,
                           unit: currentUnit,
                         ),
                         const SizedBox(width: 6),
                         
-                        // Pure State-Driven Play/Pause Toggle IconButton
                         IconButton(
                           icon: Icon(isTimerRunning ? Icons.pause_circle_filled : Icons.play_circle_fill),
                           iconSize: 32,
@@ -257,7 +261,6 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
                           child: const Text('Lap'),
                         ),
 
-                        // Pure Functional Reset IconButton replacing the redundant reset_button file
                         IconButton(
                           icon: const Icon(Icons.refresh, size: 20),
                           color: Colors.redAccent,
