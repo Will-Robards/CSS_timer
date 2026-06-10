@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import '../../models/user_data.dart';
 import '../../domain/entities/swim_trial_type.dart';
 import '../../domain/entities/swimmer_state.dart';
+import '../../domain/entities/pool_config.dart'; // Imperial/Metric enum contract lookup
 import '../../domain/usecases/process_lap_tap.dart';
 import '../../domain/usecases/reorder_swimmers.dart';
+import '../widgets/distance_swum_display.dart';   // Our rescued component boundary
 
 class UnifiedTimerScreen extends StatefulWidget {
   final SwimTrialType trialType;
@@ -30,7 +32,6 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Initialize our domain entities array from the data state layer once
     if (!_isInitialized) {
       final userData = Provider.of<UserData>(context);
       _activeSwimmersInLane = List.generate(userData.swimmerNames.length, (i) {
@@ -53,9 +54,10 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
   }
 
   void _onLapPressed(int internalEntityIndex, UserData userData) {
-    // Find our current list position index for processing
     final listIndex = _activeSwimmersInLane.indexWhere((s) => s.index == internalEntityIndex);
-    if (listIndex == -index) return;
+    
+    // CRAFTSMAN FIX: Corrected compile-time comparison error from '-index' to '-1'
+    if (listIndex == -1) return;
 
     final currentSwimmer = _activeSwimmersInLane[listIndex];
     final int poolLength = userData.poolLength;
@@ -73,7 +75,6 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
       _uiHighlights[internalEntityIndex] = true;
     });
 
-    // Write-through mutations back to state store securely via the concrete unique identity index
     if (widget.trialType == SwimTrialType.long) {
       userData.saveLapTimeLong(internalEntityIndex, updatedState.lapTimes.last);
       userData.incrementDistanceSwumLong(internalEntityIndex, poolLength * 2);
@@ -97,8 +98,6 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
         newIndex,
       );
     });
-    // Note: The physical layout changes instantly for the coach. 
-    // The underlying data collections inside UserData remain uncorrupted because they are mapped via result index keys.
   }
 
   Color _getBorderColor(int internalEntityIndex, int distance, int targetDistance) {
@@ -111,6 +110,9 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
   Widget build(BuildContext context) {
     final userData = Provider.of<UserData>(context);
     final targetDistance = _getTargetDistance(userData);
+    
+    // Map data concretion string into our clean architectural value enum
+    final currentUnit = MeasurementUnit.fromString(userData.selectedUnit ?? 'meters');
 
     return Scaffold(
       appBar: AppBar(title: Text('${widget.trialType.displayName} - Lane View')),
@@ -119,26 +121,25 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: Text(
-              'Pool: ${userData.poolLength}m | Target: ${targetDistance}m | Drag handle to reorder order-of-swim',
+              'Pool: ${userData.poolLength}${currentUnit.symbol} | Target: ${targetDistance}${currentUnit.symbol} | Drag handle to reorder order-of-swim',
               style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
             ),
           ),
           Expanded(
             child: ReorderableListView.builder(
-              buildDefaultDragHandles: false, // Turn off full-row long-press dragging to protect tapping
+              buildDefaultDragHandles: false, 
               itemCount: _activeSwimmersInLane.length,
               onReorder: _handleUiListReorder,
               itemBuilder: (context, index) {
                 final swimmer = _activeSwimmersInLane[index];
                 
                 return Card(
-                  key: ValueKey('swimmer_key_${swimmer.index}'), // Essential architectural structural identity key
+                  key: ValueKey('swimmer_key_${swimmer.index}'), 
                   margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: Row(
                       children: [
-                        // Explicit Drag Handle Anchor Component
                         ReorderableDragStartListener(
                           index: index,
                           child: const Padding(
@@ -154,13 +155,22 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
                               swimmer.name,
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                             ),
+                            // CHANGED: Removed raw hardcoded distance tracking segment out of subtitle string
                             Text(
-                              'Laps Run: ${swimmer.lapTimes.length} | Distance: ${swimmer.distanceSwum}m',
+                              'Laps Completed: ${swimmer.lapTimes.length}',
                               style: const TextStyle(fontSize: 12, color: Colors.blueGrey),
                             ),
                           ],
                         ),
                         const Spacer(),
+                        
+                        // ADDED: Re-introduced your clean visual card display right into the layout pipeline flow
+                        DistanceSwumDisplay(
+                          distance: swimmer.distanceSwum,
+                          unit: currentUnit,
+                        ),
+                        const SizedBox(width: 12),
+                        
                         ElevatedButton(
                           onPressed: swimmer.distanceSwum < targetDistance 
                               ? () => _onLapPressed(swimmer.index, userData) 
