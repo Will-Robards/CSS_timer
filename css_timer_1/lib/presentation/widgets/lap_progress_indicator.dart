@@ -31,7 +31,12 @@ class _LapRadialPainter extends CustomPainter {
   final double strokeWidth;
   final Color colour;
 
-  const _LapRadialPainter(this.progress, this.strokeWidth, this.colour);
+  // CRAFTSMAN FIX: Updated to explicit named parameters to match usage above
+  const _LapRadialPainter({
+    required this.progress,
+    required this.strokeWidth,
+    required this.colour,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -44,7 +49,6 @@ class _LapRadialPainter extends CustomPainter {
     final double radius = size.width / 2;
     final Offset center = Offset(radius, radius);
     
-    // Clean, self-documenting geometric calculations using standard mathematical constants
     final double sweepAngle = 2 * math.pi * (progress.clamp(0.0, 100.0) / 100.0);
     const double startAngleFromTop = -math.pi / 2;
 

@@ -1,4 +1,4 @@
-import 'pool_config.dart';
+import 'package:css_timer_1/domain/entities/pool_config.dart'; // Using the clean absolute package gate
 
 class SessionConfig {
   final int poolLength;
@@ -13,8 +13,11 @@ class SessionConfig {
     this.distanceShort = 100,
   });
 
+  /// Calculates the distance of one full lap (there and back)
   int get lapDistance => poolLength * 2;
 
+  /// Generates a list of mathematically valid distances for the coach's dropdown.
+  /// Generates multiples of a lap up to a professional trial limit of 1600 units.
   List<int> get validDistances {
     if (lapDistance <= 0) return [];
     final List<int> options = [];
@@ -27,52 +30,7 @@ class SessionConfig {
     return options;
   }
 
-  /// High-Level Business Policy: Snaps any arbitrary distance metric 
-  /// to the closest valid lap multiple based on the current pool context.
-  int _snapToClosestMultiple(int targetDistance) {
-    final options = validDistances;
-    if (options.isEmpty) return 0;
-    if (targetDistance <= options.first) return options.first;
-    if (targetDistance >= options.last) return options.last;
-
-    // Calculate exact mathematical boundary constraints
-    final int lowerMultiple = (targetDistance ~/ lapDistance) * lapDistance;
-    final int upperMultiple = lowerMultiple + lapDistance;
-
-    final int distanceToLower = targetDistance - lowerMultiple;
-    final int distanceToUpper = upperMultiple - targetDistance;
-
-    // Nearest neighbour resolution rule (Snap up or down)
-    return distanceToLower <= distanceToUpper ? lowerMultiple : upperMultiple;
-  }
-
-  /// Structural Mutation Gate: Re-evaluates entire configuration context 
-  /// when the physical environment updates, snapping existing selections.
-  SessionConfig updatePoolLength(int newPoolLength) {
-    // Instantiate a temporary config context to calculate new lap intervals
-    final temporaryConfig = copyWith(poolLength: newPoolLength);
-    
-    int snappedShort = temporaryConfig._snapToClosestMultiple(distanceShort);
-    int snappedLong = temporaryConfig._snapToClosestMultiple(distanceLong);
-
-    // Enforce invariant safety: Long distance must strictly exceed short distance
-    if (snappedLong <= snappedShort) {
-      final validOptions = temporaryConfig.validDistances;
-      final shortIndex = validOptions.indexOf(snappedShort);
-      
-      if (shortIndex != -1 && shortIndex + 1 < validOptions.length) {
-        snappedLong = validOptions[shortIndex + 1];
-      } else {
-        snappedLong = snappedShort + temporaryConfig.lapDistance;
-      }
-    }
-
-    return temporaryConfig.copyWith(
-      distanceShort: snappedShort,
-      distanceLong: snappedLong,
-    );
-  }
-
+  /// Structural invariant check to guarantee sanity
   bool get isValid {
     if (poolLength < 10 || poolLength > 400) return false;
     if (!validDistances.contains(distanceLong)) return false;

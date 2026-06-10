@@ -48,6 +48,10 @@ class UserData extends ChangeNotifier {
   List<bool> get isTimerRunningLong => _isTimerRunningLong;
   List<bool> get isTimerRunningShort => _isTimerRunningShort;
 
+  List<int> get finalTimesLong => _longSwimmers.map((s) => s.currentElapsedTime).toList();
+  List<int> get finalTimesShort => _shortSwimmers.map((s) => s.currentElapsedTime).toList();
+
+
   void _initializeTimers() {
     // Teardown any running loops to prevent background thread memory leaks
     for (final timer in _timersLong) { timer?.cancel(); }

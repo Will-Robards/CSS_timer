@@ -19,7 +19,7 @@ class AdvancedCsvExporter implements ResultExporter {
   })  : _formatter = formatter,
         _calculateCSS = calculateCSS;
 
-  /// Helper to map domain data into raw CSV string payload
+  /// Helper to map domain data into raw CSV string payload safely escaping formatting characters
   String _generateCsvString(List<SwimmerTestResult> results, int longDist, int shortDist) {
     final List<List<dynamic>> rows = [
       [
@@ -68,7 +68,7 @@ class AdvancedCsvExporter implements ResultExporter {
         downloadsDirectory = await getExternalStorageDirectory();
       }
     } else {
-      // iOS / macOS app sandbox containment
+      // iOS / macOS application sandbox directory target containment
       downloadsDirectory = await getApplicationDocumentsDirectory();
     }
 
@@ -84,9 +84,9 @@ class AdvancedCsvExporter implements ResultExporter {
     required int longDistance,
     required int shortDistance,
   }) async {
-    // Invoke the third-party directory picker abstraction boundary
+    // Invoke the native system directory picker abstraction boundary
     String? selectedDirectory = await FilePicker.platform.getDirectoryPath();
-    if (selectedDirectory == null) return null; // User aborted selection
+    if (selectedDirectory == null) return null; // Operational guard: User aborted selection
 
     final csvContent = _generateCsvString(results, longDistance, shortDistance);
     final path = '$selectedDirectory/swim_results_${DateTime.now().millisecondsSinceEpoch}.csv';
@@ -96,7 +96,7 @@ class AdvancedCsvExporter implements ResultExporter {
     return path;
   }
 
-  @override
+@override
   Future<void> shareViaEmail({
     required List<SwimmerTestResult> results,
     required int longDistance,
@@ -110,7 +110,8 @@ class AdvancedCsvExporter implements ResultExporter {
     final tempFile = File(tempPath);
     await tempFile.writeAsString(csvContent);
 
-    // Call the operating system share sheet framework natively
+    // Reverted to the Share.shareXFiles API compatible with share_plus v10.x
+    // ignore: deprecated_member_use
     await Share.shareXFiles(
       [XFile(tempPath, mimeType: 'text/csv')],
       subject: 'Critical Swim Speed (CSS) Trial Results',

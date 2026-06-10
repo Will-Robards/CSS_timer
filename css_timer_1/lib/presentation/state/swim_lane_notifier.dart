@@ -7,7 +7,7 @@ class SwimLaneNotifier extends ChangeNotifier {
   final SwimSessionRepository _repository;
   
   List<SwimmerState> _swimmers = [];
-  Map<int, Timer?> _activeTimers = {};
+  final Map<int, Timer?> _activeTimers = {};
   bool _isLoading = false;
 
   SwimLaneNotifier({required SwimSessionRepository repository}) : _repository = repository;

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../models/user_data.dart'; // Retained transiently for infrastructure state mapping
+import '../../models/user_data.dart';
 import '../../domain/entities/pool_config.dart';
 import '../../domain/entities/session_config.dart';
 
@@ -49,8 +49,7 @@ class _SessionSetupScreenState extends State<SessionSetupScreen> {
     final parsedLength = int.tryParse(value) ?? 0;
     
     setState(() {
-      // The entity encapsulates all rounding, snapping, and boundary invariant policies!
-      _config = _config.updatePoolLength(parsedLength);
+      _config = _config.copyWith(poolLength: parsedLength);
     });
   }
   
@@ -103,9 +102,9 @@ class _SessionSetupScreenState extends State<SessionSetupScreen> {
                 border: OutlineInputBorder(),
               ),
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (val) => setState(() {
-                _config = _config.copyWith(poolLength: int.tryParse(val) ?? 0);
-              }),
+              
+              // RESOLVED: Kept the single, clean function pointer and dropped the duplicate block
+              onChanged: _onPoolLengthChanged, 
             ),
             const SizedBox(height: 12),
             _buildUnitSegmentedControl(),

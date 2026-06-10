@@ -1,24 +1,23 @@
 class CalculateCSS {
   const CalculateCSS();
 
-  /// Computes CSS velocity in seconds per 100 metres.
-  /// Returns null if inputs are mathematically invalid or incomplete.
-  double? execute({
+  /// Computes the Critical Swim Speed (CSS) threshold pace in seconds per 100 meters.
+  /// Formula: (LongTimeSeconds - ShortTimeSeconds) / ((LongDistance - ShortDistance) / 100)
+  double execute({
     required int longTimeMs,
     required int shortTimeMs,
     required int longDistanceMeters,
     required int shortDistanceMeters,
   }) {
-    if (longTimeMs <= 0 || shortTimeMs <= 0 || longDistanceMeters <= 0 || shortDistanceMeters <= 0) {
-      return null;
-    }
-    
-    final distanceDifference = longDistanceMeters - shortDistanceMeters;
-    if (distanceDifference <= 0) return null;
+    if (longTimeMs <= shortTimeMs) return 0.0;
+    if (longDistanceMeters <= shortDistanceMeters) return 0.0;
 
-    final timeDifferenceSeconds = (longTimeMs - shortTimeMs) / 1000.0;
-    final secondsPerMeter = timeDifferenceSeconds / distanceDifference;
-    
-    return secondsPerMeter * 100.0;
+    final double longTimeSec = longTimeMs / 1000.0;
+    final double shortTimeSec = shortTimeMs / 1000.0;
+
+    final double timeDeltaSec = longTimeSec - shortTimeSec;
+    final int distanceDeltaMeters = longDistanceMeters - shortDistanceMeters;
+
+    return (timeDeltaSec / distanceDeltaMeters) * 100.0;
   }
 }

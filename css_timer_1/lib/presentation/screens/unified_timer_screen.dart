@@ -155,7 +155,7 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: Text(
-              'Pool: ${userData.poolLength}${currentUnit.symbol} | Target: ${targetDistance}${currentUnit.symbol} | Drag handle to adjust lane order',
+              'Pool: ${userData.poolLength}${currentUnit.symbol} | Target: $targetDistance${currentUnit.symbol} | Drag handle to adjust lane order',
               style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
             ),
           ),
@@ -202,7 +202,7 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
                             ),
                             CircleAvatar(
                               radius: 18,
-                              backgroundColor: Colors.blue.withOpacity(0.1),
+                              backgroundColor: Colors.blue.withValues(alpha: 0.1),
                               child: Text('${swimmer.index + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                             ),
                           ],

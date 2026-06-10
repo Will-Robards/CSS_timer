@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart'; // Only for structural domain color representations if necessary, or better yet, keep it pure text/status
+// Only for structural domain color representations if necessary, or better yet, keep it pure text/status
 
 enum SwimmerStatus { active, completed, resting }
 
