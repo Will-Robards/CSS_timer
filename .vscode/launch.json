@@ -1,0 +1,38 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "CSS Timer (Debug Mode)",
+            "cwd": "css_timer_1",
+            "program": "lib/main.dart", // RESOLVED: Paths are now relative to the cwd folder
+            "request": "launch",
+            "type": "dart"
+        },
+        {
+            "name": "CSS Timer (Profile Mode)",
+            "cwd": "css_timer_1",
+            "program": "lib/main.dart",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "profile"
+        },
+        {
+            "name": "CSS Timer (Release Mode)",
+            "cwd": "css_timer_1",
+            "program": "lib/main.dart",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "release"
+        },
+        {
+            "name": "Run All Unit Tests",
+            "cwd": "css_timer_1",
+            "program": "test/", // RESOLVED: Points straight to your local test suite folder
+            "request": "launch",
+            "type": "dart"
+        }
+    ]
+}
