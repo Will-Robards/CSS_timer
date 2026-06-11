@@ -14,8 +14,8 @@ import 'domain/usecases/reorder_swimmers.dart';
 // Data Infrastructure Layer Adapters
 import 'data/repositories/advanced_csv_exporter.dart';
 
-// Presentation Layer Dumb Views
-import 'presentation/screens/session_setup_screen.dart';
+// Presentation Layer Container & Component Screens
+import 'presentation/screens/main_navigation_hub.dart';
 import 'presentation/screens/athlete_squad_screen.dart';
 import 'presentation/screens/unified_timer_screen.dart';
 import 'presentation/screens/results_screen.dart';
@@ -52,24 +52,32 @@ class MyApp extends StatelessWidget {
           ),
         ),
         
-        // Define the explicit linear entry initialization point
+        // Define the explicit entry initialization point
         initialRoute: '/',
         
         // The Polymorphic Composition Routing Table
         onGenerateRoute: (RouteSettings settings) {
           switch (settings.name) {
+            
+            // CRITICAL CHANGE: The root route now boots the dynamic Swipe Deck hub!
             case '/':
               return MaterialPageRoute(
-                builder: (context) => const SessionSetupScreen(),
+                builder: (context) => MainNavigationHub(
+                  processLapTap: processLapTap,
+                  reorderSwimmers: reorderSwimmers,
+                  csvExporter: csvExporter,
+                  calculateCSS: calculateCSS,
+                  formatDuration: formatDuration,
+                ),
               );
               
+            // Legacy individual page routes retained for background utility stability
             case '/user_details':
               return MaterialPageRoute(
                 builder: (context) => const AthleteSquadScreen(),
               );
               
             case '/unified_timer':
-              // Securely extract the execution protocol parameter passed from the squad view dialog
               final trialType = settings.arguments as SwimTrialType;
               return MaterialPageRoute(
                 builder: (context) => UnifiedTimerScreen(
@@ -81,7 +89,7 @@ class MyApp extends StatelessWidget {
               
             case '/results':
               return MaterialPageRoute(
-                builder: (context) => const ResultsScreen(
+                builder: (context) => ResultsScreen(
                   exporter: csvExporter,
                   calculateCSS: calculateCSS,
                   formatter: formatDuration,

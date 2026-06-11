@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/user_data.dart';
@@ -8,7 +9,7 @@ import '../../domain/usecases/process_lap_tap.dart';
 import '../../domain/usecases/reorder_swimmers.dart';
 import '../widgets/distance_swum_display.dart';
 import '../widgets/lap_progress_indicator.dart';
-import '../widgets/duration_text_view.dart'; // INJECTED: Our newly refactored time widget
+import '../widgets/duration_text_view.dart';
 
 class UnifiedTimerScreen extends StatefulWidget {
   final SwimTrialType trialType;
@@ -26,26 +27,58 @@ class UnifiedTimerScreen extends StatefulWidget {
   State<UnifiedTimerScreen> createState() => _UnifiedTimerScreenState();
 }
 
-class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
+class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticKeepAliveClientMixin {
   List<SwimmerState> _activeSwimmersInLane = [];
   final Map<int, bool> _uiHighlights = {};
-  bool _isInitialized = false;
 
   @override
+  bool get wantKeepAlive => true;
+
+@override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_isInitialized) {
-      final userData = Provider.of<UserData>(context);
-      _activeSwimmersInLane = List.generate(userData.swimmerNames.length, (i) {
-        return SwimmerState(
-          index: i,
-          name: userData.swimmerNames[i],
-          lapTimes: widget.trialType == SwimTrialType.long ? userData.lapTimesLong[i] : userData.lapTimesShort[i],
-          currentElapsedTime: widget.trialType == SwimTrialType.long ? userData.millisecondsList[i] : userData.millisecondsListShort[i],
-          distanceSwum: widget.trialType == SwimTrialType.long ? userData.distancesSwumLong[i] : userData.distancesSwumShort[i],
+    final userData = Provider.of<UserData>(context);
+
+    // 1. Map existing indices into a quick lookup set for performance optimization
+    final existingIndices = _activeSwimmersInLane.map((s) => s.index).toSet();
+
+    // 2. Safely append brand new swimmers without modifying active stopwatches
+    for (int i = 0; i < userData.swimmerNames.length; i++) {
+      if (!existingIndices.contains(i)) {
+        _activeSwimmersInLane.add(
+          SwimmerState(
+            index: i,
+            name: userData.swimmerNames[i], 
+            lapTimes: widget.trialType == SwimTrialType.long 
+                ? userData.lapTimesLong[i] 
+                : userData.lapTimesShort[i],
+            currentElapsedTime: widget.trialType == SwimTrialType.long 
+                ? userData.millisecondsList[i] 
+                : userData.millisecondsListShort[i],
+            distanceSwum: widget.trialType == SwimTrialType.long 
+                ? userData.distancesSwumLong[i] 
+                : userData.distancesSwumShort[i],
+            status: SwimmerStatus.resting,
+          ),
         );
-      });
-      _isInitialized = true;
+      } else {
+        // 3. Dynamic Name Realignment: If a coach fixed a typo in the roster tab, sync the name field safely
+        final matchIndex = _activeSwimmersInLane.indexWhere((s) => s.index == i);
+        if (matchIndex != -1 && _activeSwimmersInLane[matchIndex].name != userData.swimmerNames[i]) {
+          final current = _activeSwimmersInLane[matchIndex];
+          setState(() {
+            // FIXED: Replaced copyWith with a clean constructor initialization using the correct working tags
+            _activeSwimmersInLane[matchIndex] = SwimmerState(
+              index: current.index,
+              name: userData.swimmerNames[i], // Passes the edited string from the text fields safely
+              lapTimes: current.lapTimes,
+              currentElapsedTime: current.currentElapsedTime,
+              distanceSwum: current.distanceSwum,
+              status: current.status,
+            );
+          });
+        }
+      }
     }
   }
 
@@ -144,6 +177,8 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context); // FIXED: Added mandated super call for AutomaticKeepAliveClientMixin
+    
     final userData = Provider.of<UserData>(context);
     final targetDistance = _getTargetDistance(userData);
     final currentUnit = MeasurementUnit.fromString(userData.selectedUnit ?? 'meters');
@@ -227,7 +262,6 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> {
                           ),
                         ),
 
-                        // PLACEMENT VERDICT: The performance data column layout is unified here
                         DurationTextView(
                           durationMs: swimmer.currentElapsedTime,
                           borderColor: visualStatusColor,
