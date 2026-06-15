@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../models/user_data.dart'; 
+import '../../infrastructure/data_providers/user_data.dart'; 
 import '../../domain/entities/swimmer_test_result.dart';
 import '../../domain/usecases/calculate_css.dart';
 import '../../domain/usecases/format_duration.dart';

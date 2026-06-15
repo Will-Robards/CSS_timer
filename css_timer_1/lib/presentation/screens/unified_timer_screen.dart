@@ -1,15 +1,13 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../models/user_data.dart';
+import '../../infrastructure/data_providers/user_data.dart'; 
 import '../../domain/entities/swim_trial_type.dart';
 import '../../domain/entities/swimmer_state.dart';
 import '../../domain/entities/pool_config.dart';
 import '../../domain/usecases/process_lap_tap.dart';
 import '../../domain/usecases/reorder_swimmers.dart';
-import '../widgets/distance_swum_display.dart';
-import '../widgets/lap_progress_indicator.dart';
-import '../widgets/duration_text_view.dart';
+import '../widgets/swimmer_telemetry_card.dart'; // 🚀 FIXED: Wired up to the correct, unified external component
+import '../theme/app_colors.dart';
 
 class UnifiedTimerScreen extends StatefulWidget {
   final SwimTrialType trialType;
@@ -30,53 +28,78 @@ class UnifiedTimerScreen extends StatefulWidget {
 class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticKeepAliveClientMixin {
   List<SwimmerState> _activeSwimmersInLane = [];
   final Map<int, bool> _uiHighlights = {};
+  final Map<int, int> _frozenDisplayTimes = {};
 
   @override
   bool get wantKeepAlive => true;
 
-@override
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final userData = Provider.of<UserData>(context);
 
-    // 1. Map existing indices into a quick lookup set for performance optimization
+    if (_activeSwimmersInLane.length > userData.swimmerNames.length) {
+      setState(() {
+        _activeSwimmersInLane = _activeSwimmersInLane
+            .where((swimmer) => swimmer.index < userData.swimmerNames.length)
+            .toList();
+      });
+    }
+
     final existingIndices = _activeSwimmersInLane.map((s) => s.index).toSet();
 
-    // 2. Safely append brand new swimmers without modifying active stopwatches
     for (int i = 0; i < userData.swimmerNames.length; i++) {
       if (!existingIndices.contains(i)) {
+        final bool possessesLongData = userData.lapTimesLong.length > i;
+        final bool possessesShortData = userData.lapTimesShort.length > i;
+        final bool possessesTimeData = userData.millisecondsList.length > i;
+        final bool possessesTimeShortData = userData.millisecondsListShort.length > i;
+        final bool possessesDistLong = userData.distancesSwumLong.length > i;
+        final bool possessesDistShort = userData.distancesSwumShort.length > i;
+
         _activeSwimmersInLane.add(
           SwimmerState(
-            index: i,
-            name: userData.swimmerNames[i], 
+            index: i,                         
+            name: userData.swimmerNames[i],   
             lapTimes: widget.trialType == SwimTrialType.long 
-                ? userData.lapTimesLong[i] 
-                : userData.lapTimesShort[i],
+                ? (possessesLongData ? userData.lapTimesLong[i] : []) 
+                : (possessesShortData ? userData.lapTimesShort[i] : []),
             currentElapsedTime: widget.trialType == SwimTrialType.long 
-                ? userData.millisecondsList[i] 
-                : userData.millisecondsListShort[i],
+                ? (possessesTimeData ? userData.millisecondsList[i] : 0) 
+                : (possessesTimeShortData ? userData.millisecondsListShort[i] : 0),
             distanceSwum: widget.trialType == SwimTrialType.long 
-                ? userData.distancesSwumLong[i] 
-                : userData.distancesSwumShort[i],
+                ? (possessesDistLong ? userData.distancesSwumLong[i] : 0) 
+                : (possessesDistShort ? userData.distancesSwumShort[i] : 0),
             status: SwimmerStatus.resting,
           ),
         );
       } else {
-        // 3. Dynamic Name Realignment: If a coach fixed a typo in the roster tab, sync the name field safely
         final matchIndex = _activeSwimmersInLane.indexWhere((s) => s.index == i);
-        if (matchIndex != -1 && _activeSwimmersInLane[matchIndex].name != userData.swimmerNames[i]) {
+        if (matchIndex != -1) {
           final current = _activeSwimmersInLane[matchIndex];
-          setState(() {
-            // FIXED: Replaced copyWith with a clean constructor initialization using the correct working tags
-            _activeSwimmersInLane[matchIndex] = SwimmerState(
-              index: current.index,
-              name: userData.swimmerNames[i], // Passes the edited string from the text fields safely
-              lapTimes: current.lapTimes,
-              currentElapsedTime: current.currentElapsedTime,
-              distanceSwum: current.distanceSwum,
-              status: current.status,
-            );
-          });
+          
+          final int freshRunningTime = widget.trialType == SwimTrialType.long
+              ? (userData.millisecondsList.length > i ? userData.millisecondsList[i] : 0)
+              : (userData.millisecondsListShort.length > i ? userData.millisecondsListShort[i] : 0);
+
+          final int freshDistance = widget.trialType == SwimTrialType.long
+              ? (userData.distancesSwumLong.length > i ? userData.distancesSwumLong[i] : 0)
+              : (userData.distancesSwumShort.length > i ? userData.distancesSwumShort[i] : 0);
+
+          if (current.name != userData.swimmerNames[i] || 
+              current.currentElapsedTime != freshRunningTime ||
+              current.distanceSwum != freshDistance) {
+            setState(() {
+              _activeSwimmersInLane[matchIndex] = SwimmerState(
+                index: current.index,
+                name: userData.swimmerNames[i], 
+                lapTimes: current.lapTimes,
+                currentElapsedTime: freshRunningTime, 
+                distanceSwum: freshDistance,
+                status: current.status,
+              );
+            });
+          }
         }
       }
     }
@@ -89,53 +112,103 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticK
   }
 
   void _onLapPressed(int internalEntityIndex, UserData userData) {
-    final listIndex = _activeSwimmersInLane.indexWhere((s) => s.index == internalEntityIndex);
-    if (listIndex == -1) return;
+  // 🚀 FIXED TYPO HERE: Properly chaining indexWhere to the active swimmer list array
+  final listIndex = _activeSwimmersInLane.indexWhere((s) => s.index == internalEntityIndex);
+  if (listIndex == -1) return;
 
-    final currentSwimmer = _activeSwimmersInLane[listIndex];
-    final int poolLength = userData.poolLength;
-    final int targetDistance = _getTargetDistance(userData);
+  final currentSwimmer = _activeSwimmersInLane[listIndex];
+  final int poolLength = userData.poolLength;
+  final int targetDistance = _getTargetDistance(userData);
 
-    final updatedState = widget.processLapTap.execute(
-      currentSwimmer: currentSwimmer,
-      currentTimestampMs: currentSwimmer.currentElapsedTime,
-      poolLength: poolLength,
-      targetDistance: targetDistance,
-    );
+  if (currentSwimmer.distanceSwum >= targetDistance) return;
 
-    setState(() {
-      _activeSwimmersInLane[listIndex] = updatedState;
-      _uiHighlights[internalEntityIndex] = true;
-    });
+  // Fetch if the timer is currently running
+  final bool isTimerRunning = widget.trialType == SwimTrialType.long
+      ? userData.isTimerRunningLong[internalEntityIndex]
+      : userData.isTimerRunningShort[internalEntityIndex];
 
-    if (widget.trialType == SwimTrialType.long) {
-      userData.saveLapTimeLong(internalEntityIndex, updatedState.lapTimes.last);
-      userData.incrementDistanceSwumLong(internalEntityIndex, poolLength * 2);
-      if (updatedState.status == SwimmerStatus.completed) userData.stopTimer(internalEntityIndex);
-    } else {
-      userData.saveLapTimeShort(internalEntityIndex, updatedState.lapTimes.last);
-      userData.incrementDistanceSwumShort(internalEntityIndex, poolLength * 2);
-      if (updatedState.status == SwimmerStatus.completed) userData.stopTimerShort(internalEntityIndex);
-    }
-
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _uiHighlights[internalEntityIndex] = false);
-    });
+  // If the coach has them paused and a time is already frozen, reject consecutive taps
+  if (!isTimerRunning && _frozenDisplayTimes.containsKey(internalEntityIndex)) {
+    return; 
   }
 
-  void _toggleSwimmerTimer(int internalEntityIndex, UserData userData, bool isRunning) {
-    if (widget.trialType == SwimTrialType.long) {
-      if (isRunning) {
-        userData.stopTimer(internalEntityIndex);
-      } else {
-        userData.startTimer(internalEntityIndex);
+  final int capturedFreezeTime = currentSwimmer.currentElapsedTime;
+
+  final updatedState = widget.processLapTap.execute(
+    currentSwimmer: currentSwimmer,
+    currentTimestampMs: capturedFreezeTime,
+    poolLength: poolLength,
+    targetDistance: targetDistance,
+  );
+
+  setState(() {
+    _activeSwimmersInLane[listIndex] = updatedState;
+    _uiHighlights[internalEntityIndex] = true;
+    _frozenDisplayTimes[internalEntityIndex] = capturedFreezeTime;
+  });
+
+  if (widget.trialType == SwimTrialType.long) {
+    userData.saveLapTimeLong(internalEntityIndex, updatedState.lapTimes.last);
+    userData.incrementDistanceSwumLong(internalEntityIndex, poolLength * 2);
+    if (updatedState.status == SwimmerStatus.completed) userData.stopTimer(internalEntityIndex);
+  } else {
+    userData.saveLapTimeShort(internalEntityIndex, updatedState.lapTimes.last);
+    userData.incrementDistanceSwumShort(internalEntityIndex, poolLength * 2);
+    if (updatedState.status == SwimmerStatus.completed) userData.stopTimerShort(internalEntityIndex);
+  }
+
+  // If the timer is actively running, clear the freeze view after 3 seconds normally.
+  // If they are paused, leave it frozen so the coach can write down the final split!
+  if (isTimerRunning) {
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() {
+          _uiHighlights[internalEntityIndex] = false;
+          _frozenDisplayTimes.remove(internalEntityIndex); 
+        });
       }
+    });
+  }
+}
+
+void _toggleSwimmerTimer(int internalEntityIndex, UserData userData, bool isRunning) {
+  if (widget.trialType == SwimTrialType.long) {
+    if (isRunning) {
+      userData.stopTimer(internalEntityIndex);
     } else {
-      if (isRunning) {
-        userData.stopTimerShort(internalEntityIndex);
-      } else {
-        userData.startTimerShort(internalEntityIndex);
-      }
+      // 🚀 RESUMING: Clear the frozen display immediately so it runs fresh
+      setState(() {
+        _frozenDisplayTimes.remove(internalEntityIndex);
+        _uiHighlights[internalEntityIndex] = false;
+      });
+      userData.startTimer(internalEntityIndex);
+    }
+  } else {
+    if (isRunning) {
+      userData.stopTimerShort(internalEntityIndex);
+    } else {
+      // 🚀 RESUMING: Clear the frozen display immediately
+      setState(() {
+        _frozenDisplayTimes.remove(internalEntityIndex);
+        _uiHighlights[internalEntityIndex] = false;
+      });
+      userData.startTimerShort(internalEntityIndex);
+    }
+  }
+
+    
+    final listIndex = _activeSwimmersInLane.indexWhere((s) => s.index == internalEntityIndex);
+    if (listIndex != -1 && _activeSwimmersInLane[listIndex].status == SwimmerStatus.resting) {
+      setState(() {
+        _activeSwimmersInLane[listIndex] = SwimmerState(
+          index: _activeSwimmersInLane[listIndex].index,
+          name: _activeSwimmersInLane[listIndex].name,
+          lapTimes: _activeSwimmersInLane[listIndex].lapTimes,
+          currentElapsedTime: _activeSwimmersInLane[listIndex].currentElapsedTime, 
+          distanceSwum: _activeSwimmersInLane[listIndex].distanceSwum,
+          status: SwimmerStatus.active, 
+        );
+      });
     }
   }
 
@@ -143,13 +216,17 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticK
     setState(() {
       final listIndex = _activeSwimmersInLane.indexWhere((s) => s.index == internalEntityIndex);
       if (listIndex != -1) {
-        _activeSwimmersInLane[listIndex] = _activeSwimmersInLane[listIndex].copyWith(
-          lapTimes: [],
+        _activeSwimmersInLane[listIndex] = SwimmerState(
+          index: _activeSwimmersInLane[listIndex].index,
+          name: _activeSwimmersInLane[listIndex].name,
+          lapTimes: const [],
+          currentElapsedTime: 0, 
           distanceSwum: 0,
           status: SwimmerStatus.resting,
         );
       }
       _uiHighlights[internalEntityIndex] = false;
+      _frozenDisplayTimes.remove(internalEntityIndex); 
     });
 
     if (widget.trialType == SwimTrialType.long) {
@@ -169,19 +246,17 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticK
     });
   }
 
-  Color _getBorderColor(int internalEntityIndex, int distance, int targetDistance) {
-    if (distance >= targetDistance) return Colors.red;
-    if (_uiHighlights[internalEntityIndex] == true) return Colors.green;
-    return Colors.blue;
-  }
-
   @override
   Widget build(BuildContext context) {
-    super.build(context); // FIXED: Added mandated super call for AutomaticKeepAliveClientMixin
+    super.build(context);
     
     final userData = Provider.of<UserData>(context);
     final targetDistance = _getTargetDistance(userData);
     final currentUnit = MeasurementUnit.fromString(userData.selectedUnit ?? 'meters');
+    
+    final int requiredLengths = (userData.poolLength > 0 && targetDistance > 0)
+        ? (targetDistance ~/ userData.poolLength)
+        : 0;
 
     return Scaffold(
       appBar: AppBar(title: Text('${widget.trialType.displayName} - Lane Tracking')),
@@ -190,8 +265,8 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticK
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: Text(
-              'Pool: ${userData.poolLength}${currentUnit.symbol} | Target: $targetDistance${currentUnit.symbol} | Drag handle to adjust lane order',
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
+              'Pool: ${userData.poolLength}${currentUnit.symbol} | Target: $targetDistance${currentUnit.symbol} | $requiredLengths Lengths',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.mutedLabel),
             ),
           ),
           Expanded(
@@ -201,7 +276,7 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticK
               onReorder: _handleUiListReorder,
               itemBuilder: (context, index) {
                 final swimmer = _activeSwimmersInLane[index];
-                
+
                 final bool isTimerRunning = widget.trialType == SwimTrialType.long
                     ? userData.isTimerRunningLong[swimmer.index]
                     : userData.isTimerRunningShort[swimmer.index];
@@ -210,100 +285,24 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticK
                     ? (swimmer.distanceSwum / targetDistance) * 100.0
                     : 0.0;
 
-                final Color visualStatusColor = _getBorderColor(swimmer.index, swimmer.distanceSwum, targetDistance);
+                final bool isLapTriggerActive = (isTimerRunning || swimmer.status == SwimmerStatus.active) 
+                    && (swimmer.distanceSwum < targetDistance);
 
-                return Card(
-                  key: ValueKey('swimmer_key_${swimmer.index}'), 
-                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
-                    child: Row(
-                      children: [
-                        ReorderableDragStartListener(
-                          index: index,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8.0),
-                            child: Icon(Icons.drag_handle, color: Colors.grey),
-                          ),
-                        ),
-                        
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            LapProgressIndicator(
-                              progressPercentage: completionProgress,
-                              strokeWidth: 3.0,
-                              indicatorColour: visualStatusColor,
-                            ),
-                            CircleAvatar(
-                              radius: 18,
-                              backgroundColor: Colors.blue.withValues(alpha: 0.1),
-                              child: Text('${swimmer.index + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: 12),
-                        
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                swimmer.name,
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                'Laps: ${swimmer.lapTimes.length}',
-                                style: const TextStyle(fontSize: 12, color: Colors.blueGrey),
-                              ),
-                            ],
-                          ),
-                        ),
+                final bool isTimeFrozen = _frozenDisplayTimes.containsKey(swimmer.index);
 
-                        DurationTextView(
-                          durationMs: swimmer.currentElapsedTime,
-                          borderColor: visualStatusColor,
-                          borderWidth: 2.0,
-                        ),
-                        const SizedBox(width: 6),
-
-                        DistanceSwumDisplay(
-                          distance: swimmer.distanceSwum,
-                          unit: currentUnit,
-                        ),
-                        const SizedBox(width: 6),
-                        
-                        IconButton(
-                          icon: Icon(isTimerRunning ? Icons.pause_circle_filled : Icons.play_circle_fill),
-                          iconSize: 32,
-                          color: isTimerRunning ? Colors.orange : Colors.green,
-                          onPressed: swimmer.distanceSwum < targetDistance 
-                              ? () => _toggleSwimmerTimer(swimmer.index, userData, isTimerRunning)
-                              : null,
-                        ),
-
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            minimumSize: Size.zero,
-                          ),
-                          onPressed: isTimerRunning && swimmer.distanceSwum < targetDistance 
-                              ? () => _onLapPressed(swimmer.index, userData) 
-                              : null,
-                          child: const Text('Lap'),
-                        ),
-
-                        IconButton(
-                          icon: const Icon(Icons.refresh, size: 20),
-                          color: Colors.redAccent,
-                          tooltip: 'Reset Swimmer Track',
-                          onPressed: () => _resetSwimmerTimer(swimmer.index, userData),
-                        ),
-                      ],
-                    ),
-                  ),
+                return SwimmerTelemetryCard(
+                  key: ValueKey('swimmer_key_${swimmer.index}'),
+                  swimmer: swimmer,
+                  completionProgress: swimmer.status == SwimmerStatus.resting ? 0.0 : completionProgress,
+                  currentUnit: currentUnit,
+                  isTimerRunning: isTimerRunning,
+                  frozenDisplayTime: _frozenDisplayTimes[swimmer.index],
+                  isTimeFrozen: isTimeFrozen, 
+                  dragIndex: index,
+                  isLapTriggerActive: isLapTriggerActive, 
+                  onResetDoubleTap: () => _resetSwimmerTimer(swimmer.index, userData),
+                  onPlayPausePressed: () => _toggleSwimmerTimer(swimmer.index, userData, isTimerRunning),
+                  onLapPressed: () => _onLapPressed(swimmer.index, userData),
                 );
               },
             ),
@@ -313,3 +312,4 @@ class _UnifiedTimerScreenState extends State<UnifiedTimerScreen> with AutomaticK
     );
   }
 }
+// 🚀 ALL OBSOLETE STATISTIC DUPLICATE WIDGETS SUCCESSFULLY PURGED FROM THIS FOOTER BOUNDARY

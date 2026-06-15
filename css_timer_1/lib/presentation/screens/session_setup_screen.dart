@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../models/user_data.dart';
+import '../../infrastructure/data_providers/user_data.dart';
 import '../../domain/entities/pool_config.dart';
 import '../../domain/entities/session_config.dart';
 import '../theme/app_colors.dart'; // INJECTED: Centralised design tokens system

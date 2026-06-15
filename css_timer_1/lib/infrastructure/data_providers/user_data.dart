@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../domain/entities/swimmer_state.dart';
+import '../../domain/entities/swimmer_state.dart';
 
 class UserData extends ChangeNotifier {
   List<String> swimmerNames;

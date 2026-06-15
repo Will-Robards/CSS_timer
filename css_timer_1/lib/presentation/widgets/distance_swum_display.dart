@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../domain/entities/pool_config.dart'; // To fetch our clean MeasurementUnit symbols
+import '../../domain/entities/pool_config.dart';
+import '../theme/app_colors.dart';
 
 class DistanceSwumDisplay extends StatelessWidget {
   final int distance;
@@ -8,26 +9,29 @@ class DistanceSwumDisplay extends StatelessWidget {
   const DistanceSwumDisplay({
     super.key,
     required this.distance,
-    this.unit = MeasurementUnit.meters,
+    required this.unit,
   });
 
   @override
   Widget build(BuildContext context) {
+    // 🚀 CALCULATED SYSTEM BOUNDARY: 
+    // An explicit width block ensures enough horizontal territory to comfortably frame
+    // 3 characters + unit string tags (e.g., '150m', '400yd') without causing box jitter.
     return Container(
-      padding: const EdgeInsets.all(8.0),
+      width: 58, 
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10.0),
-        border: Border.all(
-          color: Colors.blue, 
-          width: 2.0,
-        ),
+        color: AppColors.timerProgressTrack.withValues(alpha: 0.25), 
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         '$distance${unit.symbol}',
         style: const TextStyle(
-          fontWeight: FontWeight.bold,
-          color: Colors.blueGrey,
+          fontSize: 13, 
+          fontWeight: FontWeight.bold, 
+          color: AppColors.structuralText,
+          fontFamily: 'Courier', // Guarantees identical horizontal cell spacing
         ),
       ),
     );

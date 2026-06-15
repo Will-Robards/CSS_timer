@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+
+
 /// 60-30-10 Rule Visual Control System Design Tokens
 class AppColors {
   // 60% Dominant Neutral: Canvas space and primary enclosures
@@ -19,4 +21,13 @@ class AppColors {
   static const Color coreAccentBlue = Color(0xFF0056B3);
   static const Color textSelected = Color(0xFFFFFFFF);
   static const Color criticalErrorAlert = Color(0xFFDC3545);
+
+  /// The flat uncompleted baseline progress border track layout rail.
+  static const Color timerProgressTrack = Color(0xFF0056B3); 
+
+  /// The distinct active progress stroke segment.
+  static const Color timerProgressSegment = Color(0xFF81C784); // Material Light Green 300
+
+  /// The high-visibility indicator text for frozen stopwatch displays.
+  static const Color timerFreezeText = Color(0xFF388E3C); // Material Dark Green 700
 }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 // Transient Data Infrastructure Layer State Storage
-import 'models/user_data.dart';
+import 'infrastructure/data_providers/user_data.dart';
 
 // Domain Layer Entities and Use Cases
 import 'domain/entities/swim_trial_type.dart';
