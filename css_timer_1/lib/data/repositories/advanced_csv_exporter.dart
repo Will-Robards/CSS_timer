@@ -84,8 +84,8 @@ class AdvancedCsvExporter implements ResultExporter {
     required int longDistance,
     required int shortDistance,
   }) async {
-    // Invoke the native system directory picker abstraction boundary
-    String? selectedDirectory = await FilePicker.platform.getDirectoryPath();
+    // ✅ FIXED: Bypassed the obsolete '.platform' getter to use the direct-drive static method
+    String? selectedDirectory = await FilePicker.getDirectoryPath();
     if (selectedDirectory == null) return null; // Operational guard: User aborted selection
 
     final csvContent = _generateCsvString(results, longDistance, shortDistance);
