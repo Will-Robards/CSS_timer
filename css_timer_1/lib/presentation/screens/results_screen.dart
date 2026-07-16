@@ -5,6 +5,7 @@ import '../../domain/entities/swimmer_test_result.dart';
 import '../../domain/usecases/calculate_css.dart';
 import '../../domain/usecases/format_duration.dart';
 import '../../data/contracts/result_exporter.dart';
+import '../widgets/swimmer_result_card.dart';
 
 class ResultsScreen extends StatefulWidget {
   final ResultExporter exporter;
@@ -18,187 +19,182 @@ class ResultsScreen extends StatefulWidget {
     this.formatter = const FormatDuration(),
   });
 
+  // ✅ FIXED: The mounting bracket is restored. The static chassis now correctly spawns its dynamic engine room.
   @override
   State<ResultsScreen> createState() => _ResultsScreenState();
 }
 
+// The Active Engine Room: This manages the data mappings and coordinates the cross-boundary export pipelines.
 class _ResultsScreenState extends State<ResultsScreen> {
-  String? _csvPath;
-  bool _isExporting = false;
 
-  /// Pure mapping function transforming legacy parallel lists into domain entities safely
   List<SwimmerTestResult> _mapUserDataToEntities(UserData userData) {
     return List.generate(userData.swimmerNames.length, (i) {
       return SwimmerTestResult(
-        swimmerName: userData.swimmerNames[i],
+        swimmerName: userData.swimmerNames[i].isEmpty ? 'Lane ${i + 1}' : userData.swimmerNames[i],
         lapTimesLong: userData.lapTimesLong[i],
         finalTimeLong: userData.isTimerRunningLong[i] 
             ? userData.millisecondsList[i] 
             : userData.finalTimesLong[i],
         lapTimesShort: userData.lapTimesShort[i],
-        finalTimeShort: userData.millisecondsListShort[i],
+        finalTimeShort: userData.isTimerRunningShort[i] 
+            ? userData.millisecondsListShort[i] 
+            : userData.finalTimesShort[i],
+        poolLength: userData.poolLength,
       );
     });
   }
 
-  Future<void> _exportToDefault(List<SwimmerTestResult> results, int longDist, int shortDist) async {
-    if (_isExporting) return;
-    setState(() => _isExporting = true);
+  Future<void> _handleDefaultExport(UserData userData) async {
+    final results = _mapUserDataToEntities(userData);
+    if (results.isEmpty) return;
+
+    userData.setExporting(true);
+    userData.setCsvPath(null);
 
     try {
       final path = await widget.exporter.exportToDefaultDownloads(
         results: results,
-        longDistance: longDist,
-        shortDistance: shortDist,
+        longDistance: userData.distanceToSwimLong,
+        shortDistance: userData.distanceToSwimShort,
       );
-      setState(() => _csvPath = path);
-      _showFeedback('Saved to Downloads: $path');
+      if (mounted) userData.setCsvPath(path);
     } catch (e) {
-      _showFeedback('Failed to save to default location: $e');
+      _showError(e.toString());
     } finally {
-      setState(() => _isExporting = false);
+      if (mounted) userData.setExporting(false);
     }
   }
 
-  Future<void> _exportCustomLocation(List<SwimmerTestResult> results, int longDist, int shortDist) async {
-    if (_isExporting) return;
-    setState(() => _isExporting = true);
+  Future<void> _handleCustomDirectoryExport(UserData userData) async {
+    final results = _mapUserDataToEntities(userData);
+    if (results.isEmpty) return;
+
+    userData.setExporting(true);
+    userData.setCsvPath(null);
 
     try {
       final path = await widget.exporter.exportToSelectedDirectory(
         results: results,
-        longDistance: longDist,
-        shortDistance: shortDist,
+        longDistance: userData.distanceToSwimLong,
+        shortDistance: userData.distanceToSwimShort,
       );
-      if (path != null) {
-        setState(() => _csvPath = path);
-        _showFeedback('Saved successfully to: $path');
-      }
+      if (mounted && path != null) userData.setCsvPath(path);
     } catch (e) {
-      _showFeedback('Directory selection save error: $e');
+      _showError(e.toString());
     } finally {
-      setState(() => _isExporting = false);
+      if (mounted) userData.setExporting(false);
     }
   }
 
-  Future<void> _shareEmail(List<SwimmerTestResult> results, int longDist, int shortDist) async {
-    if (_isExporting) return;
-    setState(() => _isExporting = true);
+  Future<void> _handleShareViaEmail(UserData userData) async {
+    final results = _mapUserDataToEntities(userData);
+    if (results.isEmpty) return;
 
+    userData.setExporting(true);
     try {
       await widget.exporter.shareViaEmail(
         results: results,
-        longDistance: longDist,
-        shortDistance: shortDist,
+        longDistance: userData.distanceToSwimLong,
+        shortDistance: userData.distanceToSwimShort,
       );
     } catch (e) {
-      _showFeedback('Unable to open share menu: $e');
+      _showError(e.toString());
     } finally {
-      setState(() => _isExporting = false);
+      if (mounted) userData.setExporting(false);
     }
   }
 
-  void _showFeedback(String message) {
+  void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Action failed: $message')),
+    );
   }
 
+  // ✅ FIXED: The build method is now correctly situated inside the active State class layer.
   @override
   Widget build(BuildContext context) {
-    final userData = Provider.of<UserData>(context);
+    final userData = Provider.of<UserData>(context, listen: true);
     final results = _mapUserDataToEntities(userData);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Results Data Table'),
-        actions: [
-          IconButton(
-            icon: _isExporting 
-                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.save_alt),
-            tooltip: 'Save to Default Downloads',
-            onPressed: () => _exportToDefault(results, userData.distanceToSwimLong, userData.distanceToSwimShort),
-          ),
-          IconButton(
-            icon: _isExporting
-                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.folder_open),
-            tooltip: 'Pick Custom Export Folder',
-            onPressed: () => _exportCustomLocation(results, userData.distanceToSwimLong, userData.distanceToSwimShort),
-          ),
-          IconButton(
-            icon: _isExporting
-                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.email_outlined),
-            tooltip: 'Email/Share Results',
-            onPressed: () => _shareEmail(results, userData.distanceToSwimLong, userData.distanceToSwimShort),
-          ),
-        ],
+        title: const Text('CSS Test Results'),
+        centerTitle: true,
+        actions: userData.isExporting
+            ? [
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.0, color: Colors.blue),
+                    ),
+                  ),
+                )
+              ]
+            : [
+                IconButton(
+                  icon: const Icon(Icons.create_new_folder_outlined),
+                  tooltip: 'Save to Custom Folder',
+                  onPressed: results.isEmpty ? null : () => _handleCustomDirectoryExport(userData),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.file_download_outlined),
+                  tooltip: 'Export to Downloads',
+                  onPressed: results.isEmpty ? null : () => _handleDefaultExport(userData),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.share_outlined),
+                  tooltip: 'Share via Email / Apps',
+                  onPressed: results.isEmpty ? null : () => _handleShareViaEmail(userData),
+                ),
+              ],
       ),
       body: Column(
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columns: [
-                  const DataColumn(label: Text('Swimmer')),
-                  DataColumn(label: Text('${userData.distanceToSwimLong}m Time')),
-                  DataColumn(label: Text('${userData.distanceToSwimShort}m Time')),
-                  const DataColumn(label: Text('CSS Time')),
-                  const DataColumn(label: Text('Long Lap Times')),
-                  const DataColumn(label: Text('Short Lap Times')),
-                ],
-                rows: results.map((result) => _buildDataRow(result, userData)).toList(),
-              ),
-            ),
+            child: results.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No timing metrics recorded yet.\nRun a stopwatch trial to populate logs.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+                    itemCount: results.length,
+                    itemBuilder: (context, index) {
+                      return SwimmerResultCard(
+                        result: results[index],
+                        calculateCSS: widget.calculateCSS,
+                        formatter: widget.formatter,
+                        distanceLong: userData.distanceToSwimLong,
+                        distanceShort: userData.distanceToSwimShort,
+                        unit: userData.selectedUnit ?? 'meters',
+                        poolLength: userData.poolLength,
+                      );
+                    },
+                  ),
           ),
-          _buildFooterStatus(),
+          Container(
+            width: double.infinity,
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: _buildFooterStatus(userData),
+          ),
         ],
       ),
     );
   }
 
-  DataRow _buildDataRow(SwimmerTestResult result, UserData userData) {
-    final cssVal = widget.calculateCSS.execute(
-      longTimeMs: result.finalTimeLong,
-      shortTimeMs: result.finalTimeShort,
-      longDistanceMeters: userData.distanceToSwimLong,
-      shortDistanceMeters: userData.distanceToSwimShort,
-    );
-
-    return DataRow(
-      cells: [
-        DataCell(Text(result.swimmerName)),
-        DataCell(Text(widget.formatter.execute(result.finalTimeLong))),
-        DataCell(Text(widget.formatter.execute(result.finalTimeShort))),
-        DataCell(Text(widget.formatter.formatCss(cssVal))),
-        DataCell(_buildLapTimesColumn(result.lapTimesLong)),
-        DataCell(_buildLapTimesColumn(result.lapTimesShort)),
-      ],
-    );
-  }
-
-  Widget _buildLapTimesColumn(List<int> lapTimes) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: lapTimes.map((ms) => Text(
-          widget.formatter.execute(ms),
-          style: const TextStyle(fontSize: 10, height: 1.1),
-        )).toList(),
-      ),
-    );
-  }
-
-  Widget _buildFooterStatus() {
+  Widget _buildFooterStatus(UserData userData) {
     return Padding(
       padding: const EdgeInsets.all(12.0),
-      child: _csvPath != null
+      child: userData.csvPath != null
           ? SelectableText(
-              'CSV file saved at:\n$_csvPath',
+              'CSV file saved at:\n${userData.csvPath}',
               style: const TextStyle(
                 color: Colors.blue,
                 decoration: TextDecoration.underline,

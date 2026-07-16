@@ -40,10 +40,11 @@ class SwimmerTelemetryCard extends StatelessWidget {
     this.frozenDisplayTime,
   });
 
-  @override
+@override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      // Ultra-dense vertical margins to handle 6-8 cards simultaneously
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
@@ -53,109 +54,112 @@ class SwimmerTelemetryCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
         child: Row(
           children: [
-            
-            // 1. SAFETY WING: Double-Tap Protected Reset
-            Padding(
-              padding: const EdgeInsets.only(left: 4.0, right: 6.0),
-              child: Tooltip(
-                message: 'Double-tap to clear',
-                triggerMode: TooltipTriggerMode.tap, 
-                child: GestureDetector(
-                  onDoubleTap: onResetDoubleTap,
-                  child: const CircleAvatar(
-                    radius: 16,
-                    backgroundColor: AppColors.switchBackgroundUnselected,
-                    child: Icon(Icons.refresh, size: 18, color: AppColors.criticalErrorAlert),
-                  ),
-                ),
+            // --- LEFT FLANK: SYSTEM OVERRIDES & DRAG MECHANICS ---
+            ReorderableDragStartListener(
+              index: dragIndex,
+              child: const Padding(
+                padding: EdgeInsets.only(left: 2.0, right: 6.0),
+                child: Icon(Icons.drag_handle, color: AppColors.borderUnselected, size: 20),
               ),
             ),
             
-            // 2. IDENTITY BADGE: Plain Sequence Metric
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.switchBackgroundUnselected,
-              child: Text(
-                '${swimmer.index + 1}', 
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.structuralText),
+            GestureDetector(
+              onDoubleTap: onResetDoubleTap,
+              child: const CircleAvatar(
+                radius: 14,
+                backgroundColor: AppColors.switchBackgroundUnselected,
+                child: Icon(Icons.refresh, size: 14, color: AppColors.criticalErrorAlert),
               ),
             ),
-            const SizedBox(width: 12),
-            
-            // 3. MOTOR RUN CONTROLS: Left-aligned Ignition Button separates actions
+            const SizedBox(width: 4),
+
             IconButton(
               icon: Icon(isTimerRunning ? Icons.pause_circle_filled : Icons.play_circle_fill),
               iconSize: 34,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
               color: isTimerRunning ? Colors.orange : Colors.green,
               onPressed: onPlayPausePressed,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 12),
 
-            // 4. ATHLETE PROFILE DESIGNATOR
+            // --- CENTER TRACK: VERTICALLY STACKED IDENTITY & DATA ---
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    swimmer.name,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    'Laps: ${swimmer.lapTimes.length}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.mutedLabel),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // 5. EMBEDDED CONSOLE BLOCK: Perimeter Progress Box
-            BoxProgressContainer(
-              progressPercentage: completionProgress,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  
-                  // 🚀 FIXED LAYOUT: Distance capsule is now FIRST, placing it on the LEFT side of the inner row
-                  DistanceSwumDisplay(
-                    distance: swimmer.distanceSwum,
-                    unit: currentUnit,
-                  ),
-                  
-                  const SizedBox(width: 6), // Gutter separation pass
-                  
-                  // 🚀 FIXED LAYOUT: Timer block container is now SECOND, placing it on the RIGHT side of the inner row
-                  Container(
-                    width: 72, 
-                    alignment: Alignment.center,
-                    child: Theme(
-                      data: Theme.of(context).copyWith(
-                        textTheme: Theme.of(context).textTheme.copyWith(
-                          bodyMedium: TextStyle(
-                            color: isTimeFrozen ? AppColors.timerFreezeText : AppColors.structuralText,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                  // Swimmer Identity Label Layer
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4.0, bottom: 4.0),
+                    child: Text(
+                      swimmer.name,
+                      style: const TextStyle(
+                        fontSize: 14, 
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.1,
                       ),
-                      child: DurationTextView(
-                        durationMs: frozenDisplayTime ?? swimmer.currentElapsedTime,         
-                        borderColor: Colors.transparent, 
-                        borderWidth: 0,
-                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
                   ),
                   
+                  // Switched Metrics Core Box shifted cleanly down directly beneath name
+                  BoxProgressContainer(
+                    progressPercentage: completionProgress,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${swimmer.lapTimes.length * 2}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: isTimeFrozen ? AppColors.timerFreezeText : AppColors.structuralText,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          
+                          DistanceSwumDisplay(
+                            distance: swimmer.distanceSwum,
+                            unit: currentUnit,
+                          ),
+                          const SizedBox(width: 6), 
+                          
+                          Flexible(
+                            child: Theme(
+                              data: Theme.of(context).copyWith(
+                                textTheme: Theme.of(context).textTheme.copyWith(
+                                  bodyMedium: TextStyle(
+                                    color: isTimeFrozen ? AppColors.timerFreezeText : AppColors.structuralText,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              child: DurationTextView(
+                                durationMs: frozenDisplayTime ?? swimmer.currentElapsedTime,         
+                                borderColor: Colors.transparent, 
+                                borderWidth: 0,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
             const SizedBox(width: 12),
 
-            // 6. HIGH-VELOCITY SPLIT TRIGGER: Isolated Right Thumb Target
+            // --- RIGHT FLANK: ACCESSIBLE SPLIT TARGET ---
             SizedBox(
-              height: 44, 
+              height: 40, 
               width: 56,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
@@ -164,22 +168,13 @@ class SwimmerTelemetryCard extends StatelessWidget {
                       ? AppColors.coreAccentBlue 
                       : AppColors.switchBackgroundUnselected,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  elevation: 0,
                 ),
                 onPressed: isLapTriggerActive ? onLapPressed : null,
                 child: StadiumTrackLapIcon(
-                  size: 33,
+                  size: 26, 
                   color: isLapTriggerActive ? AppColors.textSelected : AppColors.mutedLabel,
                 ),
-              ),
-            ),
-            const SizedBox(width: 6),
-
-            // 7. EXTERNAL REORDER SYSTEM CONTROL: Drag Handle Listener
-            ReorderableDragStartListener(
-              index: dragIndex,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 10.0),
-                child: Icon(Icons.drag_handle, color: AppColors.borderUnselected),
               ),
             ),
           ],

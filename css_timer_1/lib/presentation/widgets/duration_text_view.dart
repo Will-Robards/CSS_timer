@@ -25,7 +25,7 @@ class DurationTextView extends StatelessWidget {
       formatter.execute(durationMs), // Pure operational formatting rule execution
       style: parentTextStyle.copyWith(
         fontFamily: 'Courier', // Enforces stable monospaced character spacing to eliminate jitter
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: FontWeight.bold,
       ),
     );

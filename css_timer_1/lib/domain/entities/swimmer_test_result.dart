@@ -4,6 +4,7 @@ class SwimmerTestResult {
   final int finalTimeLong;
   final List<int> lapTimesShort;
   final int finalTimeShort;
+  final int poolLength; // 🚀 ADDED: Keeps the pool geometry bound to the results envelope
 
   const SwimmerTestResult({
     required this.swimmerName,
@@ -11,5 +12,6 @@ class SwimmerTestResult {
     required this.finalTimeLong,
     required this.lapTimesShort,
     required this.finalTimeShort,
+    required this.poolLength,
   });
 }

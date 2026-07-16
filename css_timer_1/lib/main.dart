@@ -34,7 +34,7 @@ class MyApp extends StatelessWidget {
     const calculateCSS = CalculateCSS();
     const processLapTap = ProcessLapTap();
     const reorderSwimmers = ReorderSwimmers();
-    const csvExporter = AdvancedCsvExporter(
+    final csvExporter = AdvancedCsvExporter(
       formatter: formatDuration,
       calculateCSS: calculateCSS,
     );
@@ -59,10 +59,9 @@ class MyApp extends StatelessWidget {
         onGenerateRoute: (RouteSettings settings) {
           switch (settings.name) {
             
-            // CRITICAL CHANGE: The root route now boots the dynamic Swipe Deck hub!
-            case '/':
+case '/':
               return MaterialPageRoute(
-                builder: (context) => MainNavigationHub(
+                builder: (routeContext) => MainNavigationHub(
                   processLapTap: processLapTap,
                   reorderSwimmers: reorderSwimmers,
                   csvExporter: csvExporter,
@@ -71,7 +70,6 @@ class MyApp extends StatelessWidget {
                 ),
               );
               
-            // Legacy individual page routes retained for background utility stability
             case '/user_details':
               return MaterialPageRoute(
                 builder: (context) => const AthleteSquadScreen(),

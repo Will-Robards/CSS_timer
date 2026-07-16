@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart'; // Retained and fully active now!
+import '../../infrastructure/data_providers/user_data.dart';
 import '../../domain/entities/swim_trial_type.dart';
 import '../../domain/usecases/calculate_css.dart';
 import '../../domain/usecases/format_duration.dart';
@@ -11,7 +13,6 @@ import 'unified_timer_screen.dart';
 import 'results_screen.dart';
 
 class MainNavigationHub extends StatefulWidget {
-  // Defining the required named domain usecase dependencies
   final ProcessLapTap processLapTap;
   final ReorderSwimmers reorderSwimmers;
   final ResultExporter csvExporter;
@@ -59,6 +60,13 @@ class _MainNavigationHubState extends State<MainNavigationHub> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
+    // FIX: Swapped to explicit Provider state subscription matching UnifiedTimerScreen
+    final userData = Provider.of<UserData>(context, listen: true);
+
+    final String unitSuffix = userData.selectedUnit == 'meters' ? 'm' : 'yd';
+    final String longDistance = '${userData.distanceToSwimLong}$unitSuffix';
+    final String shortDistance = '${userData.distanceToSwimShort}$unitSuffix';
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('CSS Group Timer'),
@@ -67,12 +75,12 @@ class _MainNavigationHubState extends State<MainNavigationHub> with SingleTicker
           controller: _tabController,
           isScrollable: true,
           onTap: _onTabTapped,
-          tabs: const [
-            Tab(icon: Icon(Icons.pool), text: "Pool Setup"),
-            Tab(icon: Icon(Icons.people), text: "Squad Roster"),
-            Tab(icon: Icon(Icons.timer), text: "Long Swim"),
-            Tab(icon: Icon(Icons.timer_10), text: "Short Swim"),
-            Tab(icon: Icon(Icons.analytics), text: "Live Results"),
+          tabs: [
+            const Tab(icon: Icon(Icons.waves)),
+            const Tab(icon: Icon(Icons.people)),
+            Tab(icon: Icon(Icons.timer), text: longDistance),
+            Tab(icon: Icon(Icons.timer), text: shortDistance),
+            const Tab(icon: Icon(Icons.bar_chart)),
           ],
         ),
       ),

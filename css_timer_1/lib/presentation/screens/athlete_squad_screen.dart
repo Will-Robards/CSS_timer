@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
 import '../../infrastructure/data_providers/user_data.dart';
-import '../theme/app_colors.dart'; // INJECTED: Centralised design tokens system
+import '../theme/app_colors.dart';
 
 class AthleteSquadScreen extends StatefulWidget {
   const AthleteSquadScreen({super.key});
@@ -12,73 +11,90 @@ class AthleteSquadScreen extends StatefulWidget {
 }
 
 class _AthleteSquadScreenState extends State<AthleteSquadScreen> {
-  final List<TextEditingController> _nameControllers = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadExistingSquad();
-  }
+  final Map<int, TextEditingController> _controllers = {};
+  final Map<int, FocusNode> _focusNodes = {};
 
   @override
   void dispose() {
-    for (final controller in _nameControllers) {
+    for (final controller in _controllers.values) {
       controller.dispose();
+    }
+    for (final node in _focusNodes.values) {
+      node.dispose();
     }
     super.dispose();
   }
 
-  void _loadExistingSquad() {
-    final userData = Provider.of<UserData>(context, listen: false);
-    final existingNames = userData.swimmerNames;
-
-    if (existingNames.isNotEmpty) {
-      for (final name in existingNames) {
-        _nameControllers.add(TextEditingController(text: name));
-      }
+  TextEditingController _getControllerForIndex(int index, String currentText) {
+    if (!_controllers.containsKey(index)) {
+      _controllers[index] = TextEditingController(text: currentText);
+      _focusNodes[index] = FocusNode();
     } else {
-      // UX OPTIMIZATION: Defaulting directly to 6 lanes to match standard pool configurations
-      for (int i = 0; i < 6; i++) {
-        _nameControllers.add(TextEditingController());
+      final node = _focusNodes[index];
+      if (_controllers[index]!.text != currentText && node != null && !node.hasFocus) {
+        _controllers[index]!.text = currentText;
       }
     }
+    return _controllers[index]!;
   }
 
-  // Live Sync Engine: Commits entries on keystroke/modification, dropping empty inputs
-  void _syncSquadToProvider() {
+  void _syncSquadToProvider(int totalItemsCount) {
     final userData = Provider.of<UserData>(context, listen: false);
     
-    // Core UX requirement: Filter out any empty rows silently without blocking warnings
-    final List<String> cleanNames = _nameControllers
-        .map((c) => c.text.trim())
-        .where((name) => name.isNotEmpty)
-        .toList();
+    // Generate the complete list of entries, keeping empty values intact as placeholders
+    final List<String> currentNames = List.generate(totalItemsCount, (i) {
+      return _controllers[i]?.text.trim() ?? '';
+    });
 
-    // Persist cleanly to underlying global infrastructure
-    userData.saveData(cleanNames, cleanNames.length);
+    userData.saveData(currentNames, currentNames.length);
   }
 
-  void _addSwimmerField() {
-    if (_nameControllers.length >= 10) {
+  void _addSwimmerField(UserData userData) {
+    if (userData.swimmerNames.length >= 10) {
       _showFeedback('Maximum lane capacity of 10 swimmers reached.');
       return;
     }
-    setState(() {
-      _nameControllers.add(TextEditingController());
-    });
-    _syncSquadToProvider();
+    
+    final updatedNames = List<String>.from(userData.swimmerNames)..add('');
+    userData.saveData(updatedNames, updatedNames.length);
   }
 
-  void _removeSwimmerField(int index) {
-    if (_nameControllers.length <= 1) {
+  void _removeSwimmerField(int index, UserData userData) {
+    if (userData.swimmerNames.length <= 1) {
       _showFeedback('A swim timing trial requires at least one active athlete.');
       return;
     }
-    setState(() {
-      final removed = _nameControllers.removeAt(index);
-      removed.dispose();
-    });
-    _syncSquadToProvider();
+
+    if (_controllers.containsKey(index)) {
+      _controllers[index]!.dispose();
+      _controllers.remove(index);
+    }
+    if (_focusNodes.containsKey(index)) {
+      _focusNodes[index]!.dispose();
+      _focusNodes.remove(index);
+    }
+
+    final updatedNames = List<String>.from(userData.swimmerNames)..removeAt(index);
+    
+    final Map<int, TextEditingController> shiftedControllers = {};
+    final Map<int, FocusNode> shiftedFocusNodes = {};
+    
+    for (int i = 0; i < updatedNames.length; i++) {
+      if (i >= index) {
+        if (_controllers.containsKey(i + 1)) shiftedControllers[i] = _controllers[i + 1]!;
+        if (_focusNodes.containsKey(i + 1)) shiftedFocusNodes[i] = _focusNodes[i + 1]!;
+      } else {
+        if (_controllers.containsKey(i)) shiftedControllers[i] = _controllers[i]!;
+        if (_focusNodes.containsKey(i)) shiftedFocusNodes[i] = _focusNodes[i]!;
+      }
+    }
+    
+    _controllers.clear();
+    _controllers.addAll(shiftedControllers);
+    _focusNodes.clear();
+    _focusNodes.addAll(shiftedFocusNodes);
+
+    userData.saveData(updatedNames, updatedNames.length);
   }
 
   void _showFeedback(String message) {
@@ -92,7 +108,17 @@ class _AthleteSquadScreenState extends State<AthleteSquadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 60-30-10 Rule Theme Adaptation
+    final userData = Provider.of<UserData>(context, listen: true);
+    
+    // ✅ RESTORED DEFAULT BEHAVIOR: If empty, auto-populate with 6 default empty lanes
+    if (userData.swimmerNames.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        userData.saveData(List.generate(6, (i) => ''), 6);
+      });
+    }
+
+    final currentNames = userData.swimmerNames;
+
     final ThemeData theme = ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.scaffoldBackground,
@@ -115,45 +141,33 @@ class _AthleteSquadScreenState extends State<AthleteSquadScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              const Padding(
-                padding: EdgeInsets.all(16.0),
-                child: Text(
-                  'Input Swimmer Names',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.mutedLabel),
-                ),
-              ),
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: _nameControllers.length + 1, // +1 is the container slot for our ergonomic add button
+                  itemCount: currentNames.length + 1, 
                   itemBuilder: (context, index) {
-                    // TAIL ROW POSITION: Renders the inline tactical creation switch
-                    if (index == _nameControllers.length) {
+                    
+                    if (index == currentNames.length) {
                       return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        padding: const EdgeInsets.only(top: 4.0, bottom: 16.0),
                         child: Center(
-                          child: SizedBox(
-                            height: 48, // 48dp sports touch target optimization
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: AppColors.switchBackgroundUnselected,
-                                side: const BorderSide(color: AppColors.borderUnselected),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                                padding: const EdgeInsets.symmetric(horizontal: 24),
-                              ),
-                              onPressed: _addSwimmerField,
-                              icon: const Icon(Icons.add_circle_outline, color: AppColors.coreAccentBlue),
-                              label: const Text(
-                                'ADD ATHLETE TO LANE',
-                                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.coreAccentBlue),
-                              ),
+                          child: IconButton(
+                            onPressed: () => _addSwimmerField(userData),
+                            icon: const Icon(
+                              Icons.add_circle_outline, 
+                              color: AppColors.coreAccentBlue,
+                              size: 36.0,
                             ),
+                            tooltip: 'Add Athlete to Lane',
                           ),
                         ),
                       );
                     }
 
-                    // STANDARD FIELD ROWS: Bound to solid structural theme tokens
+                    final String swimmerName = currentNames[index];
+                    final controller = _getControllerForIndex(index, swimmerName);
+                    final focusNode = _focusNodes[index];
+
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12.0),
                       child: Row(
@@ -168,25 +182,26 @@ class _AthleteSquadScreenState extends State<AthleteSquadScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: SizedBox(
-                              height: 56, // M3 Standard Text Field Height
+                              height: 56, 
                               child: TextField(
-                                controller: _nameControllers[index],
+                                controller: controller,
+                                focusNode: focusNode,
                                 textCapitalization: TextCapitalization.words,
                                 decoration: InputDecoration(
-                                  labelText: 'Swimmer ${index + 1} Name',
+                                  labelText: swimmerName.isEmpty ? 'Lane ${index + 1} Swimmer' : 'Swimmer ${index + 1} Name',
                                   border: const OutlineInputBorder(),
                                   filled: true,
                                   fillColor: AppColors.cardHousing,
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
                                 ),
-                                onChanged: (_) => _syncSquadToProvider(),
+                                onChanged: (_) => _syncSquadToProvider(currentNames.length),
                               ),
                             ),
                           ),
                           const SizedBox(width: 4),
                           IconButton(
                             icon: const Icon(Icons.delete_outline, color: AppColors.criticalErrorAlert),
-                            onPressed: () => _removeSwimmerField(index),
+                            onPressed: () => _removeSwimmerField(index, userData),
                           ),
                         ],
                       ),
@@ -194,8 +209,6 @@ class _AthleteSquadScreenState extends State<AthleteSquadScreen> {
                   },
                 ),
               ),
-              
-              // Bottom Help Deck reminding the coach that horizontal sliding handles layout navigation
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24.0),
                 child: Center(
