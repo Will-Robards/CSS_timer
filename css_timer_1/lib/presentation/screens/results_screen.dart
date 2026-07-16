@@ -28,17 +28,26 @@ class ResultsScreen extends StatefulWidget {
 class _ResultsScreenState extends State<ResultsScreen> {
 
   List<SwimmerTestResult> _mapUserDataToEntities(UserData userData) {
-    return List.generate(userData.swimmerNames.length, (i) {
+    // ✅ FIXED: Drive the generator using active, filtered swimmers instead of the raw names list!
+    final activeSwimmers = userData.longSwimmers;
+
+    return List.generate(activeSwimmers.length, (i) {
+      final swimmer = activeSwimmers[i];
+      // Extract the stable internal identity index from our domain entity
+      final int originalLaneIndex = swimmer.index;
+
       return SwimmerTestResult(
-        swimmerName: userData.swimmerNames[i].isEmpty ? 'Lane ${i + 1}' : userData.swimmerNames[i],
-        lapTimesLong: userData.lapTimesLong[i],
-        finalTimeLong: userData.isTimerRunningLong[i] 
-            ? userData.millisecondsList[i] 
-            : userData.finalTimesLong[i],
-        lapTimesShort: userData.lapTimesShort[i],
-        finalTimeShort: userData.isTimerRunningShort[i] 
-            ? userData.millisecondsListShort[i] 
-            : userData.finalTimesShort[i],
+        swimmerName: swimmer.name,
+        lapTimesLong: swimmer.lapTimes,
+        finalTimeLong: userData.isTimerRunningLong[originalLaneIndex] 
+            ? userData.millisecondsList[originalLaneIndex] 
+            : userData.finalTimesLong[originalLaneIndex],
+        lapTimesShort: userData.shortSwimmers.length > i 
+            ? userData.shortSwimmers[i].lapTimes 
+            : const [],
+        finalTimeShort: userData.isTimerRunningShort[originalLaneIndex] 
+            ? userData.millisecondsListShort[originalLaneIndex] 
+            : userData.finalTimesShort[originalLaneIndex],
         poolLength: userData.poolLength,
       );
     });

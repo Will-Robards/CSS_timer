@@ -11,18 +11,16 @@ class UserData extends ChangeNotifier {
   
   int distanceToSwimLong;
   int distanceToSwimShort;
-  int numberOfLapsToSwimLong;
-  int numberOfLapsToSwimShort;
+
+  // 🚀 PURGED: Stored numberOfLapsToSwimLong and numberOfLapsToSwimShort variables removed to eliminate duplicate state!
 
   // Track the actual running clocks keyed directly to the athlete's Name String!
-  // This means a clock loop is welded to the human, completely decoupled from list indices.
   final Map<String, Timer?> _clocksLong = {};
   final Map<String, Timer?> _clocksShort = {};
   final Map<String, bool> _runningLong = {};
   final Map<String, bool> _runningShort = {};
 
-  // 🚀 HOISTED FROM UI LAYER: Persistent global sheets for UI Freeze and Highlight states
-  // Keyed securely to name strings so they remain locked to individual athletes during reorders and tab changes.
+  // Persistent global sheets for UI Freeze and Highlight states
   final Map<String, bool> _uiHighlights = {};
   final Map<String, int> _frozenDisplayTimes = {};
 
@@ -36,11 +34,23 @@ class UserData extends ChangeNotifier {
     this.selectedLanes = 1,
     this.poolLength = 25,  
     this.distanceToSwimLong = 400,
-    this.distanceToSwimShort = 100,
-    this.numberOfLapsToSwimLong = 8,
-    this.numberOfLapsToSwimShort = 2,
+    this.distanceToSwimShort = 200, // ✅ DEFAULT VALUE SET TO 200m
   }) {
     _initializeTimers();
+  }
+
+  // --- Derived Getters (Single Source of Truth) ---
+
+  // ✅ FIXED: Evaluates the exact mathematical truth on demand with no storage footprint
+  int get numberOfLapsToSwimLong {
+    if (poolLength <= 0) return 0;
+    return distanceToSwimLong ~/ poolLength;
+  }
+
+  // ✅ FIXED: Dynamically calculates 200m / 25m = 8 laps instantly on boot or runtime adjustments
+  int get numberOfLapsToSwimShort {
+    if (poolLength <= 0) return 0;
+    return distanceToSwimShort ~/ poolLength;
   }
 
   // Pure Proxy Getters matching the exact signatures expected by your UI layers
@@ -61,7 +71,6 @@ class UserData extends ChangeNotifier {
   List<SwimmerState> get longSwimmers => _longSwimmers.where((s) => s.name.trim().isNotEmpty).toList();
   List<SwimmerState> get shortSwimmers => _shortSwimmers.where((s) => s.name.trim().isNotEmpty).toList();
 
-
   // Public getters to allow screens to read the transient UI state cleanly
   Map<String, bool> get uiHighlights => _uiHighlights;
   Map<String, int> get frozenDisplayTimes => _frozenDisplayTimes;
@@ -80,27 +89,22 @@ class UserData extends ChangeNotifier {
   }
 
   void _initializeTimers() {
-    // 1. Create temporary deep copies of our current running status mappings
     final Map<String, bool> oldRunningLong = Map<String, bool>.from(_runningLong);
     final Map<String, bool> oldRunningShort = Map<String, bool>.from(_runningShort);
     final Map<String, Timer?> oldClocksLong = Map<String, Timer?>.from(_clocksLong);
     final Map<String, Timer?> oldClocksShort = Map<String, Timer?>.from(_clocksShort);
 
-    // Keep references to previous swimmer objects to map names altered on the fly
     final List<SwimmerState> oldLongList = List<SwimmerState>.from(_longSwimmers);
     final List<SwimmerState> oldShortList = List<SwimmerState>.from(_shortSwimmers);
 
-    // Clear tracking sheets to rebuild them clean matching the fresh roster configuration
     _clocksLong.clear();
     _clocksShort.clear();
     _runningLong.clear();
     _runningShort.clear();
 
-    // 2. Re-generate the swimmer list matching the new profile layout sequence
     _longSwimmers = List.generate(swimmerNames.length, (i) {
       final String name = swimmerNames[i];
       
-      // Step A: Check if this name existed previously anywhere (Matches a Reorder)
       final oldMatchIdx = oldLongList.indexWhere((s) => s.name == name);
       
       if (oldMatchIdx != -1) {
@@ -117,7 +121,6 @@ class UserData extends ChangeNotifier {
         );
       } 
       
-      // Step B: If name is totally new, check if we are altering a name on the fly in row 'i'
       if (i < oldLongList.length) {
         final oldAtRow = oldLongList[i];
         _runningLong[name] = oldRunningLong[oldAtRow.name] ?? false;
@@ -132,7 +135,6 @@ class UserData extends ChangeNotifier {
         );
       }
 
-      // Step C: Entirely fresh swimmer added to a new row slot
       return SwimmerState(
         index: i,
         name: name,
@@ -146,7 +148,6 @@ class UserData extends ChangeNotifier {
     _shortSwimmers = List.generate(swimmerNames.length, (i) {
       final String name = swimmerNames[i];
       
-      // Step A: Check if this name existed previously anywhere (Matches a Reorder)
       final oldMatchIdx = oldShortList.indexWhere((s) => s.name == name);
       
       if (oldMatchIdx != -1) {
@@ -163,7 +164,6 @@ class UserData extends ChangeNotifier {
         );
       } 
       
-      // Step B: If name is totally new, check if we are altering a name on the fly in row 'i'
       if (i < oldShortList.length) {
         final oldAtRow = oldShortList[i];
         _runningShort[name] = oldRunningShort[oldAtRow.name] ?? false;
@@ -188,20 +188,15 @@ class UserData extends ChangeNotifier {
       );
     });
 
-    // 3. CLEANUP: Cancel ALL old timers to force a clean closure rebind.
-    // This blocks old timers from running or searching for obsolete string tags.
     oldClocksLong.forEach((name, timer) => timer?.cancel());
     oldClocksShort.forEach((name, timer) => timer?.cancel());
 
-    // Defensive cleanup: Clear temporary display configurations if an athlete was removed completely
     final Set<String> currentRoster = swimmerNames.toSet();
     _uiHighlights.keys.where((name) => !currentRoster.contains(name)).toList().forEach((name) {
       _uiHighlights.remove(name);
       _frozenDisplayTimes.remove(name);
     });
 
-    // 4. Dynamic Engine Loop Hook: Spawn fresh, pristine timers only for runners 
-    // flagged as active in our updated registers
     for (int i = 0; i < swimmerNames.length; i++) {
       final String name = swimmerNames[i];
       
@@ -387,7 +382,6 @@ class UserData extends ChangeNotifier {
     super.dispose();
   }
 
-  
   String? _csvPath;
   bool _isExporting = false;
 
