@@ -1,4 +1,4 @@
-import 'models/user_data.dart';
+import 'infrastructure/data_providers/user_data.dart';
 
 class DataProcessor {
   // Function to calculate the average time

@@ -34,6 +34,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   csv: ^5.0.2
   path_provider: ^2.0.14
+  file_picker: ^12.0.0-beta.7  # 🚀 ADDED: System folder picker linkage
+  share_plus: ^13.1.0          # 🚀 ADDED: Cross-platform share sheet linkage
 
 dev_dependencies:
   flutter_test:
