@@ -30,4 +30,13 @@ class AppColors {
 
   /// The high-visibility indicator text for frozen stopwatch displays.
   static const Color timerFreezeText = Color(0xFF388E3C); // Material Dark Green 700
+
+  /// Deep, heavy blue for endurance/long-distance trials
+  static const Color longSwimTrack = Color(0xFF0056B3); 
+  
+  /// Sharp, bright cyan/light blue for sprint/short-distance trials
+  static const Color shortSwimTrack = Color(0xFF00BFFF); 
+  
+  /// The absolute zero-line for CSS pace normalisation
+  static const Color cssBaseline = Color(0xFFDC3545);
 }

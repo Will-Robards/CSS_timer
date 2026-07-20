@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/swimmer_test_result.dart';
 import '../../domain/usecases/calculate_css.dart';
 import '../../domain/usecases/format_duration.dart';
+import '../theme/app_colors.dart';
+import 'css_pacing_graph.dart';
 
-class SwimmerResultCard extends StatelessWidget {
+enum VisualizationMode { times, pacing }
+
+class SwimmerResultCard extends StatefulWidget {
   final SwimmerTestResult result;
   final CalculateCSS calculateCSS;
   final FormatDuration formatter;
   final int distanceLong;
   final int distanceShort;
   final String unit;
-  final int poolLength; // NEW PROPERTY: Adding the pool length baseline to the hardware harness
+  final int poolLength;
 
   const SwimmerResultCard({
     super.key,
@@ -20,19 +24,39 @@ class SwimmerResultCard extends StatelessWidget {
     required this.distanceLong,
     required this.distanceShort,
     required this.unit,
-    required this.poolLength, // Injected via constructor
+    required this.poolLength,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final String unitSuffix = unit == 'meters' ? 'm' : 'yd';
+  State<SwimmerResultCard> createState() => _SwimmerResultCardState();
+}
 
-    final cssVal = calculateCSS.execute(
-      longTimeMs: result.finalTimeLong,
-      shortTimeMs: result.finalTimeShort,
-      longDistanceMeters: distanceLong,
-      shortDistanceMeters: distanceShort,
+// 🚀 STEP 1: Mix in AutomaticKeepAliveClientMixin to hold state in memory
+class _SwimmerResultCardState extends State<SwimmerResultCard>
+    with AutomaticKeepAliveClientMixin {
+  VisualizationMode _currentMode = VisualizationMode.times;
+
+  // 🚀 STEP 2: Override wantKeepAlive to force the ListView carousel to retain this card's state
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    // 🚀 STEP 3: Invoke super.build(context) as required by the mixin contract
+    super.build(context);
+
+    final String unitSuffix = widget.unit == 'meters' ? 'm' : 'yd';
+
+    // Calculate critical velocity (CSS value in decimal seconds per 100m/yd)
+    final double cssVal = widget.calculateCSS.execute(
+      longTimeMs: widget.result.finalTimeLong,
+      shortTimeMs: widget.result.finalTimeShort,
+      longDistanceMeters: widget.distanceLong,
+      shortDistanceMeters: widget.distanceShort,
     );
+
+    // Convert CSS speed (time per 100m) to pure seconds-per-meter metric for plotting
+    final double cssPaceSecondsPerMeter = cssVal / 100.0;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6.0),
@@ -43,12 +67,12 @@ class SwimmerResultCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: Name & CSS Badge
+            // Header Block: Identity and CSS Setpoint Output
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  result.swimmerName,
+                  widget.result.swimmerName,
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 Container(
@@ -59,7 +83,7 @@ class SwimmerResultCard extends StatelessWidget {
                     border: Border.all(color: Colors.blue.shade200),
                   ),
                   child: Text(
-                    'CSS: ${formatter.formatCss(cssVal)}',
+                    'CSS: ${widget.formatter.formatCss(cssVal)}',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.blue.shade700),
                   ),
                 ),
@@ -67,16 +91,16 @@ class SwimmerResultCard extends StatelessWidget {
             ),
             const Divider(height: 20),
 
-            // Time Summaries
+            // Time Summaries Block
             Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('$distanceLong$unitSuffix Trial Time', style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w500)),
+                      Text('${widget.distanceLong}$unitSuffix Trial Time', style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w500)),
                       const SizedBox(height: 2),
-                      Text(formatter.execute(result.finalTimeLong), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      Text(widget.formatter.execute(widget.result.finalTimeLong), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -84,9 +108,9 @@ class SwimmerResultCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('$distanceShort$unitSuffix Trial Time', style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w500)),
+                      Text('${widget.distanceShort}$unitSuffix Trial Time', style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w500)),
                       const SizedBox(height: 2),
-                      Text(formatter.execute(result.finalTimeShort), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      Text(widget.formatter.execute(widget.result.finalTimeShort), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -94,22 +118,68 @@ class SwimmerResultCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // Lap Split Breakdown Section
-            if (result.lapTimesLong.isNotEmpty || result.lapTimesShort.isNotEmpty) ...[
-              Text('Lap Split Breakdown', style: TextStyle(color: Colors.grey.shade700, fontSize: 13, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (result.lapTimesLong.isNotEmpty)
-                    Expanded(
-                      child: _buildLapSection('$distanceLong$unitSuffix Splits', result.lapTimesLong, unitSuffix),
-                    ),
-                  if (result.lapTimesShort.isNotEmpty)
-                    Expanded(
-                      child: _buildLapSection('$distanceShort$unitSuffix Splits', result.lapTimesShort, unitSuffix),
-                    ),
-                ],
+            // Section Header and Mode Selection Toggle
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _currentMode == VisualizationMode.times ? 'Lap Split Breakdown' : 'Pacing Deviation from CSS',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13, fontWeight: FontWeight.bold),
+                ),
+                // Compact Segmented Switch Board
+                SizedBox(
+                  height: 28,
+                  child: ToggleButtons(
+                    isSelected: [
+                      _currentMode == VisualizationMode.times,
+                      _currentMode == VisualizationMode.pacing,
+                    ],
+                    onPressed: (index) {
+                      setState(() {
+                        _currentMode = index == 0 ? VisualizationMode.times : VisualizationMode.pacing;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(6),
+                    selectedColor: AppColors.textSelected,
+                    fillColor: AppColors.switchBackgroundSelected,
+                    color: AppColors.mutedLabel,
+                    constraints: const BoxConstraints(minWidth: 56, minHeight: 24),
+                    children: const [
+                      Text('Times', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      Text('Pacing', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Routed Output View: Split Columns OR Telemetry Plot
+            if (_currentMode == VisualizationMode.times) ...[
+              if (widget.result.lapTimesLong.isNotEmpty || widget.result.lapTimesShort.isNotEmpty)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (widget.result.lapTimesLong.isNotEmpty)
+                      Expanded(
+                        child: _buildLapSection('${widget.distanceLong}$unitSuffix Splits', widget.result.lapTimesLong, unitSuffix),
+                      ),
+                    if (widget.result.lapTimesShort.isNotEmpty)
+                      Expanded(
+                        child: _buildLapSection('${widget.distanceShort}$unitSuffix Splits', widget.result.lapTimesShort, unitSuffix),
+                      ),
+                  ],
+                ),
+            ] else ...[
+              // The Oscilloscope Visualisation
+              CssPacingGraph(
+                lapTimesLong: widget.result.lapTimesLong,
+                lapTimesShort: widget.result.lapTimesShort,
+                cssPaceSecondsPerMeter: cssPaceSecondsPerMeter,
+                poolLength: widget.poolLength,
+                unitSuffix: unitSuffix,
+                distanceLong: widget.distanceLong,
+                distanceShort: widget.distanceShort,
               ),
             ],
           ],
@@ -131,7 +201,7 @@ class SwimmerResultCard extends StatelessWidget {
         children: [
           Text(
             title, 
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontWeight: FontWeight.bold)
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           Column(
@@ -139,32 +209,30 @@ class SwimmerResultCard extends StatelessWidget {
             children: lapTimes.asMap().entries.map((entry) {
               final int index = entry.key;
               final int ms = entry.value;
-              final int cumulativeDistance = (index + 1) * poolLength * 2;
+              final int cumulativeDistance = (index + 1) * widget.poolLength * 2;
 
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2.0),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.start, // Tightens layout from left to right
+                  mainAxisAlignment: MainAxisAlignment.start,
                   children: [
-                    // A fixed-width block anchors the distance label, preventing column wobble
                     SizedBox(
-                      width: 52, 
+                      width: 52,
                       child: Text(
                         '$cumulativeDistance$unitSuffix:',
                         style: TextStyle(
                           fontSize: 11, 
-                          color: Colors.grey.shade600, 
-                          fontWeight: FontWeight.w500
+                          color: Colors.grey.shade600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
-                    // Timestamps sit right next door, aligned in a perfect, scannable column
                     Text(
-                      formatter.execute(ms),
+                      widget.formatter.execute(ms),
                       style: const TextStyle(
                         fontSize: 11, 
-                        fontFamily: 'Courier', 
-                        fontWeight: FontWeight.bold
+                        fontFamily: 'Courier',
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],

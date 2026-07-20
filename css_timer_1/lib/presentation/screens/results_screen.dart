@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../infrastructure/data_providers/user_data.dart'; 
+
+import '../../data/contracts/result_exporter.dart';
 import '../../domain/entities/swimmer_test_result.dart';
 import '../../domain/usecases/calculate_css.dart';
 import '../../domain/usecases/format_duration.dart';
-import '../../data/contracts/result_exporter.dart';
+import '../../infrastructure/data_providers/user_data.dart';
+import '../helpers/mock_swim_injector.dart'; // ✅ Imported the telemetry generation valve
 import '../widgets/swimmer_result_card.dart';
 
 class ResultsScreen extends StatefulWidget {
@@ -19,21 +21,18 @@ class ResultsScreen extends StatefulWidget {
     this.formatter = const FormatDuration(),
   });
 
-  // ✅ FIXED: The mounting bracket is restored. The static chassis now correctly spawns its dynamic engine room.
   @override
   State<ResultsScreen> createState() => _ResultsScreenState();
 }
 
-// The Active Engine Room: This manages the data mappings and coordinates the cross-boundary export pipelines.
 class _ResultsScreenState extends State<ResultsScreen> {
-
+  
+  /// Transduces raw state telemetry inside UserData into clean Domain entities.
   List<SwimmerTestResult> _mapUserDataToEntities(UserData userData) {
-    // ✅ FIXED: Drive the generator using active, filtered swimmers instead of the raw names list!
     final activeSwimmers = userData.longSwimmers;
 
     return List.generate(activeSwimmers.length, (i) {
       final swimmer = activeSwimmers[i];
-      // Extract the stable internal identity index from our domain entity
       final int originalLaneIndex = swimmer.index;
 
       return SwimmerTestResult(
@@ -53,6 +52,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
     });
   }
 
+  // --- EXPORT PIPELINES (CROSS-BOUNDARY ADAPTERS) ---
+
   Future<void> _handleDefaultExport(UserData userData) async {
     final results = _mapUserDataToEntities(userData);
     if (results.isEmpty) return;
@@ -66,11 +67,15 @@ class _ResultsScreenState extends State<ResultsScreen> {
         longDistance: userData.distanceToSwimLong,
         shortDistance: userData.distanceToSwimShort,
       );
-      if (mounted) userData.setCsvPath(path);
+      if (mounted == true) {
+        userData.setCsvPath(path);
+      }
     } catch (e) {
       _showError(e.toString());
     } finally {
-      if (mounted) userData.setExporting(false);
+      if (mounted == true) {
+        userData.setExporting(false);
+      }
     }
   }
 
@@ -87,11 +92,15 @@ class _ResultsScreenState extends State<ResultsScreen> {
         longDistance: userData.distanceToSwimLong,
         shortDistance: userData.distanceToSwimShort,
       );
-      if (mounted && path != null) userData.setCsvPath(path);
+      if (mounted == true && path != null) {
+        userData.setCsvPath(path);
+      }
     } catch (e) {
       _showError(e.toString());
     } finally {
-      if (mounted) userData.setExporting(false);
+      if (mounted == true) {
+        userData.setExporting(false);
+      }
     }
   }
 
@@ -109,19 +118,22 @@ class _ResultsScreenState extends State<ResultsScreen> {
     } catch (e) {
       _showError(e.toString());
     } finally {
-      if (mounted) userData.setExporting(false);
+      if (mounted == true) {
+        userData.setExporting(false);
+      }
     }
   }
 
   void _showError(String message) {
-    if (!mounted) return;
+    if (mounted == false) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Action failed: $message')),
     );
   }
 
-  // ✅ FIXED: The build method is now correctly situated inside the active State class layer.
-  @override
+  // --- USER INTERFACE PRESENTATION LAYER ---
+
+ @override
   Widget build(BuildContext context) {
     final userData = Provider.of<UserData>(context, listen: true);
     final results = _mapUserDataToEntities(userData);
@@ -144,6 +156,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 )
               ]
             : [
+                // 🛑 DELETED: The unsafe lightning bolt icon has been completely purged from here!
                 IconButton(
                   icon: const Icon(Icons.create_new_folder_outlined),
                   tooltip: 'Save to Custom Folder',
@@ -165,28 +178,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
         children: [
           Expanded(
             child: results.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No timing metrics recorded yet.\nRun a stopwatch trial to populate logs.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey, fontSize: 16),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                    itemCount: results.length,
-                    itemBuilder: (context, index) {
-                      return SwimmerResultCard(
-                        result: results[index],
-                        calculateCSS: widget.calculateCSS,
-                        formatter: widget.formatter,
-                        distanceLong: userData.distanceToSwimLong,
-                        distanceShort: userData.distanceToSwimShort,
-                        unit: userData.selectedUnit ?? 'meters',
-                        poolLength: userData.poolLength,
-                      );
-                    },
-                  ),
+                ? _buildEmptyStatePlaceholder(userData) // ✅ Safe: Test jig only available when empty
+                : _buildTelemetryList(results, userData),
           ),
           Container(
             width: double.infinity,
@@ -195,6 +188,52 @@ class _ResultsScreenState extends State<ResultsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildEmptyStatePlaceholder(UserData userData) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.analytics_outlined, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            const Text(
+              'No timing metrics recorded yet.\nRun a stopwatch trial to populate logs.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey, fontSize: 16),
+            ),
+            const SizedBox(height: 24),
+            // ✅ PRIMARY BOOTSTRAP BUTTON: Visible immediately when system data is zeroed
+            ElevatedButton.icon(
+              onPressed: () => MockSwimInjector.injectFullRoster(userData),
+              icon: const Icon(Icons.bolt, color: Colors.white),
+              label: const Text('Auto-Populate Roster Data'),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTelemetryList(List<SwimmerTestResult> results, UserData userData) {
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+      itemCount: results.length,
+      itemBuilder: (context, index) {
+        return SwimmerResultCard(
+          result: results[index],
+          calculateCSS: widget.calculateCSS,
+          formatter: widget.formatter,
+          distanceLong: userData.distanceToSwimLong,
+          distanceShort: userData.distanceToSwimShort,
+          unit: userData.selectedUnit ?? 'meters',
+          poolLength: userData.poolLength,
+        );
+      },
     );
   }
 
