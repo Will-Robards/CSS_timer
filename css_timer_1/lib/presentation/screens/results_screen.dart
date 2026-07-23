@@ -8,6 +8,7 @@ import '../../domain/usecases/format_duration.dart';
 import '../../infrastructure/data_providers/user_data.dart';
 import '../helpers/mock_swim_injector.dart'; // ✅ Imported the telemetry generation valve
 import '../widgets/swimmer_result_card.dart';
+import '../theme/app_colors.dart';
 
 class ResultsScreen extends StatefulWidget {
   final ResultExporter exporter;
@@ -197,23 +198,29 @@ class _ResultsScreenState extends State<ResultsScreen> {
         padding: const EdgeInsets.all(24.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.analytics_outlined, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            const Text(
-              'No timing metrics recorded yet.\nRun a stopwatch trial to populate logs.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 16),
-            ),
-            const SizedBox(height: 24),
-            // ✅ PRIMARY BOOTSTRAP BUTTON: Visible immediately when system data is zeroed
-            ElevatedButton.icon(
-              onPressed: () => MockSwimInjector.injectFullRoster(userData),
-              icon: const Icon(Icons.bolt, color: Colors.white),
-              label: const Text('Auto-Populate Roster Data'),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-            ),
-          ],
+            children: [
+                const Icon(Icons.analytics_outlined, size: 64, color: AppColors.mutedLabel),
+                const SizedBox(height: 16),
+                const Text(
+                  'No timing metrics recorded yet.\nRun a stopwatch trial to populate logs.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.mutedLabel, fontSize: 16),
+                ),
+                const SizedBox(height: 24),
+                // ✅ PRIMARY BOOTSTRAP BUTTON: Styled via Centralised Design Tokens (AppColors)
+                ElevatedButton.icon(
+                  onPressed: () => MockSwimInjector.injectFullRoster(userData),
+                  icon: const Icon(Icons.bolt, color: AppColors.textSelected),
+                  label: const Text('Auto-Populate Test Data'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.coreAccentBlue,
+                    foregroundColor: AppColors.textSelected,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ],
         ),
       ),
     );

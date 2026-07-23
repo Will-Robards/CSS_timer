@@ -68,13 +68,23 @@ class _SwimmerResultCardState extends State<SwimmerResultCard>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Header Block: Identity and CSS Setpoint Output
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  widget.result.swimmerName,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                // 1. Constrained Swimmer Name: Truncates with '...' if space runs out
+                Expanded(
+                  child: Text(
+                    widget.result.swimmerName,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
+                
+                // 2. Clearancer Spacing
+                const SizedBox(width: 8),
+
+                // 3. Rigid Badge: Always pinned safely to the right
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(

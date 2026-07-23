@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart'; // Retained and fully active now!
+import 'package:provider/provider.dart';
 import '../../infrastructure/data_providers/user_data.dart';
 import '../../domain/entities/swim_trial_type.dart';
 import '../../domain/usecases/calculate_css.dart';
@@ -60,7 +60,6 @@ class _MainNavigationHubState extends State<MainNavigationHub> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
-    // FIX: Swapped to explicit Provider state subscription matching UnifiedTimerScreen
     final userData = Provider.of<UserData>(context, listen: true);
 
     final String unitSuffix = userData.selectedUnit == 'meters' ? 'm' : 'yd';
@@ -69,8 +68,8 @@ class _MainNavigationHubState extends State<MainNavigationHub> with SingleTicker
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('CSS Group Timer'),
-        elevation: 2,
+        toolbarHeight: 0, // Eliminates vanity title bar
+        elevation: 1,
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
@@ -78,38 +77,46 @@ class _MainNavigationHubState extends State<MainNavigationHub> with SingleTicker
           tabs: [
             const Tab(icon: Icon(Icons.waves)),
             const Tab(icon: Icon(Icons.people)),
-            Tab(icon: Icon(Icons.timer), text: longDistance),
-            Tab(icon: Icon(Icons.timer), text: shortDistance),
+            Tab(icon: const Icon(Icons.timer), text: longDistance),
+            Tab(icon: const Icon(Icons.timer), text: shortDistance),
             const Tab(icon: Icon(Icons.bar_chart)),
           ],
         ),
       ),
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: (index) {
-          setState(() {
-            _tabController.index = index;
-          });
-        },
-        children: [
-          const SessionSetupScreen(),
-          const AthleteSquadScreen(), 
-          UnifiedTimerScreen(
-            trialType: SwimTrialType.long,
-            processLapTap: widget.processLapTap,
-            reorderSwimmers: widget.reorderSwimmers,
-          ),
-          UnifiedTimerScreen(
-            trialType: SwimTrialType.short,
-            processLapTap: widget.processLapTap,
-            reorderSwimmers: widget.reorderSwimmers,
-          ),
-          ResultsScreen(
-            exporter: widget.csvExporter,
-            calculateCSS: widget.calculateCSS,
-            formatter: widget.formatDuration,
-          ),
-        ],
+      
+      // Enforces system boundary padding across all 5 nested views
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        left: true,
+        right: true,
+        child: PageView(
+          controller: _pageController,
+          onPageChanged: (index) {
+            setState(() {
+              _tabController.index = index;
+            });
+          },
+          children: [
+            const SessionSetupScreen(),
+            const AthleteSquadScreen(), 
+            UnifiedTimerScreen(
+              trialType: SwimTrialType.long,
+              processLapTap: widget.processLapTap,
+              reorderSwimmers: widget.reorderSwimmers,
+            ),
+            UnifiedTimerScreen(
+              trialType: SwimTrialType.short,
+              processLapTap: widget.processLapTap,
+              reorderSwimmers: widget.reorderSwimmers,
+            ),
+            ResultsScreen(
+              exporter: widget.csvExporter,
+              calculateCSS: widget.calculateCSS,
+              formatter: widget.formatDuration,
+            ),
+          ],
+        ),
       ),
     );
   }

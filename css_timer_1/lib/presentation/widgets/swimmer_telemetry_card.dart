@@ -40,10 +40,10 @@ class SwimmerTelemetryCard extends StatelessWidget {
     this.frozenDisplayTime,
   });
 
-@override
+  @override
   Widget build(BuildContext context) {
     return Card(
-      // Ultra-dense vertical margins to handle 6-8 cards simultaneously
+      // Ultra-dense vertical margins to handle multi-swimmer lanes simultaneously
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       elevation: 1,
       shape: RoundedRectangleBorder(
@@ -51,131 +51,163 @@ class SwimmerTelemetryCard extends StatelessWidget {
         side: BorderSide(color: AppColors.borderUnselected.withValues(alpha: 0.15)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // --- LEFT FLANK: SYSTEM OVERRIDES & DRAG MECHANICS ---
-            ReorderableDragStartListener(
-              index: dragIndex,
-              child: const Padding(
-                padding: EdgeInsets.only(left: 2.0, right: 6.0),
-                child: Icon(Icons.drag_handle, color: AppColors.borderUnselected, size: 20),
+            // --- TOP HEADER LAYER: HARD-LEFT SWIMMER NAME ---
+            Padding(
+              padding: const EdgeInsets.only(left: 2.0, bottom: 6.0),
+              child: Text(
+                swimmer.name,
+                style: const TextStyle(
+                  fontSize: 14, 
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.1,
+                ),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
               ),
             ),
-            
-            GestureDetector(
-              onDoubleTap: onResetDoubleTap,
-              child: const CircleAvatar(
-                radius: 14,
-                backgroundColor: AppColors.switchBackgroundUnselected,
-                child: Icon(Icons.refresh, size: 14, color: AppColors.criticalErrorAlert),
-              ),
-            ),
-            const SizedBox(width: 4),
 
-            IconButton(
-              icon: Icon(isTimerRunning ? Icons.pause_circle_filled : Icons.play_circle_fill),
-              iconSize: 34,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              color: isTimerRunning ? Colors.orange : Colors.green,
-              onPressed: onPlayPausePressed,
-            ),
-            const SizedBox(width: 12),
-
-            // --- CENTER TRACK: VERTICALLY STACKED IDENTITY & DATA ---
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Swimmer Identity Label Layer
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4.0, bottom: 4.0),
-                    child: Text(
-                      swimmer.name,
-                      style: const TextStyle(
-                        fontSize: 14, 
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.1,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
+            // --- BOTTOM CONTROL & TELEMETRY DECK ---
+            Row(
+              children: [
+                // 1. LEFT FLANK: HARDWARE CONTROLS (Drag, Reset, Start/Pause)
+                ReorderableDragStartListener(
+                  index: dragIndex,
+                  child: const Padding(
+                    padding: EdgeInsets.only(left: 0.0, right: 6.0),
+                    child: Icon(Icons.drag_handle, color: AppColors.borderUnselected, size: 20),
                   ),
-                  
-                  // Switched Metrics Core Box shifted cleanly down directly beneath name
-                  BoxProgressContainer(
+                ),
+                
+                GestureDetector(
+                  onDoubleTap: onResetDoubleTap,
+                  child: const CircleAvatar(
+                    radius: 14,
+                    backgroundColor: AppColors.switchBackgroundUnselected,
+                    child: Icon(Icons.refresh, size: 14, color: AppColors.criticalErrorAlert),
+                  ),
+                ),
+                const SizedBox(width: 6),
+
+                IconButton(
+                  icon: Icon(isTimerRunning ? Icons.pause_circle_filled : Icons.play_circle_fill),
+                  iconSize: 34,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  color: isTimerRunning ? Colors.orange : Colors.green,
+                  onPressed: onPlayPausePressed,
+                ),
+                const SizedBox(width: 10),
+                
+                // --- CENTER TELEMETRY TRACK: FULL PRECISION TIMING BOX WITH COMPACT DELIMITER ---
+                Expanded(
+                  child: BoxProgressContainer(
                     progressPercentage: completionProgress,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 2.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${swimmer.lapTimes.length * 2}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: isTimeFrozen ? AppColors.timerFreezeText : AppColors.structuralText,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          
-                          DistanceSwumDisplay(
-                            distance: swimmer.distanceSwum,
-                            unit: currentUnit,
-                          ),
-                          const SizedBox(width: 6), 
-                          
-                          Flexible(
-                            child: Theme(
-                              data: Theme.of(context).copyWith(
-                                textTheme: Theme.of(context).textTheme.copyWith(
-                                  bodyMedium: TextStyle(
-                                    color: isTimeFrozen ? AppColors.timerFreezeText : AppColors.structuralText,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
+                      padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          // Threshold: Hide distance badge on ultra-narrow containers (< 130px)
+                          final bool isUltraCompact = constraints.maxWidth < 130;
+
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // 1. Lengths Swum (e.g., 16)
+                              Text(
+                                '${swimmer.lapTimes.length * 2}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: isTimeFrozen ? AppColors.timerFreezeText : AppColors.structuralText,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              
+                              // 2. Adaptive Delimiter / Distance Display
+                              if (isUltraCompact) ...[
+                                // When 400m is dropped, insert a crisp delimiter to separate Laps from Minutes!
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 3.0),
+                                  child: Text(
+                                    ':',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: isTimeFrozen ? AppColors.timerFreezeText : AppColors.structuralText,
+                                    ),
+                                  ),
+                                ),
+                              ] else ...[
+                                const SizedBox(width: 6),
+                                // Standard distance badge (e.g., 400m)
+                                DistanceSwumDisplay(
+                                  distance: swimmer.distanceSwum,
+                                  unit: currentUnit,
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+
+                              // 3. Duration Display - FittedBox guarantees single-line scaling
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.center,
+                                  child: Theme(
+                                    data: Theme.of(context).copyWith(
+                                      textTheme: Theme.of(context).textTheme.copyWith(
+                                        bodyMedium: TextStyle(
+                                          color: isTimeFrozen ? AppColors.timerFreezeText : AppColors.structuralText,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ),
+                                    child: DurationTextView(
+                                      durationMs: frozenDisplayTime ?? swimmer.currentElapsedTime,
+                                      showMilliseconds: true,
+                                      borderColor: Colors.transparent,
+                                      borderWidth: 0,
+                                    ),
                                   ),
                                 ),
                               ),
-                              child: DurationTextView(
-                                durationMs: frozenDisplayTime ?? swimmer.currentElapsedTime,         
-                                borderColor: Colors.transparent, 
-                                borderWidth: 0,
-                              ),
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
+                ),
+                const SizedBox(width: 10),
 
-            // --- RIGHT FLANK: ACCESSIBLE SPLIT TARGET ---
-            SizedBox(
-              height: 40, 
-              width: 56,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  backgroundColor: isLapTriggerActive
-                      ? AppColors.coreAccentBlue 
-                      : AppColors.switchBackgroundUnselected,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  elevation: 0,
+                // 3. RIGHT FLANK: ACCESSIBLE SPLIT PADDLE
+                SizedBox(
+                  height: 40, 
+                  width: 56,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      backgroundColor: isLapTriggerActive
+                          ? AppColors.coreAccentBlue 
+                          : AppColors.switchBackgroundUnselected,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      elevation: 0,
+                    ),
+                    onPressed: isLapTriggerActive ? onLapPressed : null,
+                    child: StadiumTrackLapIcon(
+                      size: 26, 
+                      color: isLapTriggerActive ? AppColors.textSelected : AppColors.mutedLabel,
+                    ),
+                  ),
                 ),
-                onPressed: isLapTriggerActive ? onLapPressed : null,
-                child: StadiumTrackLapIcon(
-                  size: 26, 
-                  color: isLapTriggerActive ? AppColors.textSelected : AppColors.mutedLabel,
-                ),
-              ),
+              ],
             ),
           ],
         ),
@@ -259,7 +291,7 @@ class _StadiumTrackPainter extends CustomPainter {
       false,
     );
     
-    // 5. 🚀 EXTENDED RIGHT TRACK SECTION: Creeps further left to elongate the straightaway
+    // 5. EXTENDED RIGHT TRACK SECTION: Creeps further left to elongate the straightaway
     path.lineTo(w * 0.64, bottom);
 
     // 6. Complete the bottom-left curve so it rounds fully down to the bottom straightaway
@@ -279,7 +311,7 @@ class _StadiumTrackPainter extends CustomPainter {
     canvas.drawPath(path, paint);
     canvas.drawPath(leftBottomCurvePath, paint);
 
-    // 🚀 NUDGED LEFT ARROWHEAD: Shifted slightly to the left to open up the gap
+    // NUDGED LEFT ARROWHEAD: Shifted slightly to the left to open up the gap
     final Path arrow = Path();
     final double arrowBaseX = left + radius + (w * 0.01); 
     final double arrowTipX = arrowBaseX + (w * 0.16); 
