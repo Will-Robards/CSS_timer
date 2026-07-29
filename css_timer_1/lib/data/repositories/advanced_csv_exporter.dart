@@ -9,6 +9,8 @@ import '../../domain/entities/swimmer_test_result.dart';
 import '../../domain/usecases/format_duration.dart';
 import '../../domain/usecases/calculate_css.dart';
 
+/// Concrete adapter implementing the [ResultExporter] boundary contract.
+/// Translates domain entities into formatted CSV telemetry spreadsheets.
 class AdvancedCsvExporter implements ResultExporter {
   final FormatDuration _formatter;
   final CalculateCSS _calculateCSS;
@@ -19,19 +21,54 @@ class AdvancedCsvExporter implements ResultExporter {
   })  : _formatter = formatter,
         _calculateCSS = calculateCSS;
 
-  /// Helper to map domain data into raw CSV string payload safely escaping formatting characters
-  String _generateCsvString(List<SwimmerTestResult> results, int longDist, int shortDist) {
-    final List<List<dynamic>> rows = [
-      [
-        'Swimmer',
-        'Long Swim Lap Times',
-        'Long Swim Finish Time',
-        'Short Swim Lap Times',
-        'Short Swim Finish Time',
-        'CSS Time'
-      ]
-    ];
+  /// Dynamically constructs tabular CSV data with explicit cumulative distance headers
+  /// e.g., "50 / 400m", "100 / 400m", etc.
+  String _generateCsvString(
+    List<SwimmerTestResult> results,
+    int longDist,
+    int shortDist,
+  ) {
+    if (results.isEmpty) {
+      return 'Name,CSS Pace\n';
+    }
 
+    // 1. Determine maximum split counts across all swimmer datasets
+    int maxLongSplits = 0;
+    int maxShortSplits = 0;
+
+    for (final r in results) {
+      if (r.lapTimesLong.length > maxLongSplits) {
+        maxLongSplits = r.lapTimesLong.length;
+      }
+      if (r.lapTimesShort.length > maxShortSplits) {
+        maxShortSplits = r.lapTimesShort.length;
+      }
+    }
+
+    // 2. Calculate distance per split length (e.g., 400m / 8 splits = 50m per split)
+    final double longSplitDist =
+        maxLongSplits > 0 ? longDist / maxLongSplits : 0;
+    final double shortSplitDist =
+        maxShortSplits > 0 ? shortDist / maxShortSplits : 0;
+
+    // 3. Build Dynamic Header Row
+    final List<dynamic> headers = ['Name', 'CSS Pace'];
+
+    // Append Long Swim split headers formatted as "Lap Distance / Total Distance" (e.g., 50 / 400m)
+    for (int i = 1; i <= maxLongSplits; i++) {
+      final int distMark = (i * longSplitDist).round();
+      headers.add('$distMark / ${longDist}m');
+    }
+
+    // Append Short Swim split headers formatted as "Lap Distance / Total Distance" (e.g., 50 / 200m)
+    for (int i = 1; i <= maxShortSplits; i++) {
+      final int distMark = (i * shortSplitDist).round();
+      headers.add('$distMark / ${shortDist}m');
+    }
+
+    final List<List<dynamic>> rows = [headers];
+
+    // 4. Populate Data Rows
     for (final result in results) {
       final cssVal = _calculateCSS.execute(
         longTimeMs: result.finalTimeLong,
@@ -40,14 +77,30 @@ class AdvancedCsvExporter implements ResultExporter {
         shortDistanceMeters: shortDist,
       );
 
-      rows.add([
+      final List<dynamic> row = [
         result.swimmerName,
-        result.lapTimesLong.map(_formatter.execute).join(' | '),
-        _formatter.execute(result.finalTimeLong),
-        result.lapTimesShort.map(_formatter.execute).join(' | '),
-        _formatter.execute(result.finalTimeShort),
         _formatter.formatCss(cssVal),
-      ]);
+      ];
+
+      // Populate Long Swim Cumulative Lap Splits
+      for (int i = 0; i < maxLongSplits; i++) {
+        if (i < result.lapTimesLong.length) {
+          row.add(_formatter.execute(result.lapTimesLong[i]));
+        } else {
+          row.add(''); // Pad empty cells if swimmer has fewer splits
+        }
+      }
+
+      // Populate Short Swim Cumulative Lap Splits
+      for (int i = 0; i < maxShortSplits; i++) {
+        if (i < result.lapTimesShort.length) {
+          row.add(_formatter.execute(result.lapTimesShort[i]));
+        } else {
+          row.add(''); // Pad empty cells
+        }
+      }
+
+      rows.add(row);
     }
 
     return const ListToCsvConverter().convert(rows);
@@ -59,8 +112,9 @@ class AdvancedCsvExporter implements ResultExporter {
     required int longDistance,
     required int shortDistance,
   }) async {
-    final csvContent = _generateCsvString(results, longDistance, shortDistance);
-    
+    final csvContent =
+        _generateCsvString(results, longDistance, shortDistance);
+
     Directory? downloadsDirectory;
     if (Platform.isAndroid) {
       downloadsDirectory = Directory('/storage/emulated/0/Download');
@@ -68,11 +122,11 @@ class AdvancedCsvExporter implements ResultExporter {
         downloadsDirectory = await getExternalStorageDirectory();
       }
     } else {
-      // iOS / macOS application sandbox directory target containment
       downloadsDirectory = await getApplicationDocumentsDirectory();
     }
 
-    final path = '${downloadsDirectory!.path}/swim_results_${DateTime.now().millisecondsSinceEpoch}.csv';
+    final path =
+        '${downloadsDirectory!.path}/swim_results_${DateTime.now().millisecondsSinceEpoch}.csv';
     final file = File(path);
     await file.writeAsString(csvContent);
     return path;
@@ -84,38 +138,39 @@ class AdvancedCsvExporter implements ResultExporter {
     required int longDistance,
     required int shortDistance,
   }) async {
-    // ✅ FIXED: Bypassed the obsolete '.platform' getter to use the direct-drive static method
     String? selectedDirectory = await FilePicker.getDirectoryPath();
-    if (selectedDirectory == null) return null; // Operational guard: User aborted selection
+    if (selectedDirectory == null) return null;
 
-    final csvContent = _generateCsvString(results, longDistance, shortDistance);
-    final path = '$selectedDirectory/swim_results_${DateTime.now().millisecondsSinceEpoch}.csv';
-    
+    final csvContent =
+        _generateCsvString(results, longDistance, shortDistance);
+    final path =
+        '$selectedDirectory/swim_results_${DateTime.now().millisecondsSinceEpoch}.csv';
+
     final file = File(path);
     await file.writeAsString(csvContent);
     return path;
   }
 
-@override
+  @override
   Future<void> shareViaEmail({
     required List<SwimmerTestResult> results,
     required int longDistance,
     required int shortDistance,
   }) async {
-    final csvContent = _generateCsvString(results, longDistance, shortDistance);
-    
-    // Cache transiently to temporary directory so OS system can index attachment
+    final csvContent =
+        _generateCsvString(results, longDistance, shortDistance);
+
     final tempDir = await getTemporaryDirectory();
     final tempPath = '${tempDir.path}/swim_results.csv';
     final tempFile = File(tempPath);
     await tempFile.writeAsString(csvContent);
 
-    // Reverted to the Share.shareXFiles API compatible with share_plus v10.x
     // ignore: deprecated_member_use
     await Share.shareXFiles(
       [XFile(tempPath, mimeType: 'text/csv')],
       subject: 'Critical Swim Speed (CSS) Trial Results',
-      text: 'Attached are the multi-swimmer trial results generated from the CSS Swim Timer.',
+      text:
+          'Attached are the multi-swimmer trial results generated from the CSS Swim Timer.',
     );
   }
 }
