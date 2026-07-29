@@ -5,27 +5,30 @@ import '../../domain/entities/swimmer_state.dart';
 ///
 /// Simulates a hardware-in-the-loop signal generator to inject synthetic, 
 /// realistic swim trial lap times into [UserData] for instant UI validation.
+///
+/// Note: A "lap" is defined as a full round-trip (there and back, 50m total) 
+/// because the coach remains stationary at the starting bank.
 class MockSwimInjector {
   
   /// Injects a complete 5-swimmer testing roster representing distinct physical profiles.
+  /// Pace Window: 1:10/100m (35.0s per 50m lap) to 2:00/100m (60.0s per 50m lap).
   static void injectFullRoster(UserData userData) {
-    const int poolLength = 25; 
-    const int distanceLong = 400; 
-    const int distanceShort = 200; 
+    const int poolLengthMeters = 25; 
+    const int distanceLongMeters = 400; 
+    const int distanceShortMeters = 200; 
 
-    _resetStateEngine(userData, poolLength, distanceLong, distanceShort);
+    _initializeTestRig(userData, poolLengthMeters, distanceLongMeters, distanceShortMeters);
 
-    // --- TRANSMIT SYNTHETIC TELEMETRY PACKETS ---
     _injectPerfectSwimmer(userData);
     _injectBlowoutAthlete(userData);
     _injectNegativeSplitter(userData);
     _injectSlowSteady(userData);
-    _injectEnduranceEngine(userData); // ✅ New Use Case: Reverse Profile
+    _injectEnduranceEngine(userData);
   }
 
-  // --- PRIVATE CORE SCAFFOLDING METHODS ---
+  // --- PRIVATE HARNESS SETUP ---
 
-  static void _resetStateEngine(UserData userData, int pool, int longDist, int shortDist) {
+  static void _initializeTestRig(UserData userData, int pool, int longDist, int shortDist) {
     userData.swimmerNames.clear();
     userData.longSwimmers.clear();
     userData.shortSwimmers.clear();
@@ -44,11 +47,11 @@ class MockSwimInjector {
     userData.distanceToSwimShort = shortDist;
     userData.selectedUnit = 'meters';
 
-    _alignInternalDataArrays(userData, testRoster.length);
+    _ensureStorageCapacity(userData, testRoster.length);
   }
 
-  static void _alignInternalDataArrays(UserData userData, int rosterSize) {
-    while (userData.finalTimesLong.length < rosterSize) {
+  static void _ensureStorageCapacity(UserData userData, int targetCapacity) {
+    while (userData.finalTimesLong.length < targetCapacity) {
       userData.finalTimesLong.add(0);
       userData.isTimerRunningLong.add(false);
       userData.millisecondsList.add(0);
@@ -62,101 +65,135 @@ class MockSwimInjector {
   // --- INDIVIDUAL TELEMETRY PROFILE GENERATORS ---
 
   static void _injectPerfectSwimmer(UserData userData) {
-    // 50-second flat pacing split per 50m (25s per 25m lap)
-    final longLaps = _generateLinearLaps(8, 25000);
-    final shortLaps = _generateLinearLaps(4, 25000);
-    _applySwimmerTelemetry(userData, 0, 'The Perfect Swimmer', longLaps, shortLaps);
+    // Pace: Exactly 1:20 per 100m -> 40.0s (40,000ms) per 50m lap
+    const int pacePerLapMs = 40000;
+    
+    // 200m = 4 laps of 50m | 400m = 8 laps of 50m
+    final longLaps = _generateConstantPaceLaps(laps: 8, lapDurationMs: pacePerLapMs);
+    final shortLaps = _generateConstantPaceLaps(laps: 4, lapDurationMs: pacePerLapMs);
+    
+    _transmitTelemetry(userData, 0, 'The Perfect Swimmer', longLaps, shortLaps);
   }
 
   static void _injectBlowoutAthlete(UserData userData) {
-    // Short 200m trial: Fresh and fast (23s per lap)
-    final shortLaps = _generateLinearLaps(4, 23000);
+    // Short 200m: Fast and controlled (36.0s per 50m lap = 1:12/100m)
+    final shortLaps = _generateConstantPaceLaps(laps: 4, lapDurationMs: 36000);
 
-    // Long 400m trial: Starts steady for 200m (4 laps at 24s), then fatigue hits heavily
-    final List<int> longLaps = [];
-    int totalTime = 0;
-    final List<int> splits = [24000, 24500, 24600, 24700, 28000, 32000, 36000, 42000];
-    for (final split in splits) {
-      totalTime += split;
-      longLaps.add(totalTime);
-    }
+    // Long 400m: Starts aggressively (36s), then violently degrades past 60s per lap
+    final List<int> splitsMs = [
+      36000, 37000, // First 100m (~1:13/100m)
+      44000, 48000, // Second 100m (Fatigue sets in)
+      54000, 60000, // Third 100m (Severe degradation)
+      69000, 78000  // Final 100m (Complete exhaustion)
+    ];
+    final longLaps = _accumulateSplits(splitsMs);
 
-    _applySwimmerTelemetry(userData, 1, 'The Blowout Athlete', longLaps, shortLaps);
+    _transmitTelemetry(userData, 1, 'The Blowout Athlete', longLaps, shortLaps);
   }
 
   static void _injectNegativeSplitter(UserData userData) {
-    // Short 200m trial: Steps up the effort halfway (26s, 26s, 24s, 24s)
-    final List<int> shortLaps = _compileCumulativeLaps([26000, 26000, 24000, 23500]);
+    // Short 200m: Conservative start (44s = 1:28/100m), strong finish (36s = 1:12/100m)
+    final shortSplits = [44000, 42000, 38000, 36000];
+    final shortLaps = _accumulateSplits(shortSplits);
 
-    // Long 400m trial: Steady for first 200m (27s), increases at 200m (25s), increases again at 300m (23s)
-    final List<int> longSplits = [27000, 27000, 27000, 27000, 25000, 24000, 23000, 22000];
-    final List<int> longLaps = _compileCumulativeLaps(longSplits);
+    // Long 400m: Progressive acceleration from 48s (1:36/100m) down to 35s (1:10/100m)
+    final longSplits = [
+      48000, 47000, // 100m
+      44000, 42000, // 200m
+      39000, 37000, // 300m
+      36000, 35000  // 400m (Final sprint)
+    ];
+    final longLaps = _accumulateSplits(longSplits);
 
-    _applySwimmerTelemetry(userData, 2, 'The Negative Splitter', longLaps, shortLaps);
+    _transmitTelemetry(userData, 2, 'The Negative Splitter', longLaps, shortLaps);
   }
 
   static void _injectSlowSteady(UserData userData) {
-    // Incorporates micro-variations (natural human biological jitter) rather than a dead flat line
-    final shortLaps = _compileCumulativeLaps([29800, 30200, 29900, 30000]);
-    final longLaps = _compileCumulativeLaps([31000, 31200, 31000, 31100, 31000, 31200, 31100, 31000]);
-    
-    _applySwimmerTelemetry(userData, 3, 'Slow and Steady', longLaps, shortLaps);
+    // Consistent ~2:00 per 100m pace (60.0s per 50m lap) with minor biological jitter
+    final shortSplits = [59800, 60200, 60000, 59900];
+    final longSplits = [60000, 59800, 60200, 60100, 59900, 60000, 60300, 59700];
+
+    _transmitTelemetry(userData, 3, 'Slow and Steady', 
+      _accumulateSplits(longSplits), 
+      _accumulateSplits(shortSplits)
+    );
   }
 
   static void _injectEnduranceEngine(UserData userData) {
-    // ✅ Use Case 5: Struggle to find pacing rhythm in short distances, but dominates long aerobic blocks.
-    // 200m short trial pace is sluggish (28s per lap = 01:52/100m pace)
-    final shortLaps = _generateLinearLaps(4, 28000);
+    // Short set: Clunky rhythm (56.0s per 50m lap = 1:52/100m)
+    final shortLaps = _generateConstantPaceLaps(laps: 4, lapDurationMs: 56000);
 
-    // 400m long trial: Settles into a superior "diesel" efficiency groove (25.5s per lap = 01:42/100m pace)
-    final longLaps = _generateLinearLaps(8, 25500);
+    // Long set: Settles into an efficient aerobic diesel groove (46.0s per 50m lap = 1:32/100m)
+    final longLaps = _generateConstantPaceLaps(laps: 8, lapDurationMs: 46000);
 
-    _applySwimmerTelemetry(userData, 4, 'The Endurance Engine', longLaps, shortLaps);
+    _transmitTelemetry(userData, 4, 'The Endurance Engine', longLaps, shortLaps);
   }
 
-  // --- MATHEMATICAL COERCION UTILITES ---
+  // --- MATHEMATICAL UTILITIES ---
 
-  static List<int> _generateLinearLaps(int numLaps, int baseLapMs) {
-    return List.generate(numLaps, (i) => (i + 1) * baseLapMs);
+  static List<int> _generateConstantPaceLaps({required int laps, required int lapDurationMs}) {
+    return List<int>.generate(laps, (index) => (index + 1) * lapDurationMs);
   }
 
-  static List<int> _compileCumulativeLaps(List<int> splits) {
-    final List<int> cumulativeLaps = [];
-    int total = 0;
-    for (final split in splits) {
-      total += split;
-      cumulativeLaps.add(total);
-    }
-    return cumulativeLaps;
+  static List<int> _accumulateSplits(List<int> splits) {
+    int runningTotal = 0;
+    return splits.map((split) {
+      runningTotal += split;
+      return runningTotal;
+    }).toList();
   }
 
-  static void _applySwimmerTelemetry(
+  static void _transmitTelemetry(
     UserData userData,
     int index,
     String name,
     List<int> longLaps,
     List<int> shortLaps,
   ) {
-    userData.updateLongSwimmerState(index, SwimmerState(
+    _updateSwimmerTrial(
+      userData: userData,
       index: index,
       name: name,
-      lapTimes: longLaps,
-      distanceSwum: userData.distanceToSwimLong,
-      status: SwimmerStatus.completed,
-      currentElapsedTime: longLaps.last,
-    ));
-    userData.finalTimesLong[index] = longLaps.last;
-    userData.isTimerRunningLong[index] = false;
+      laps: longLaps,
+      targetDistance: userData.distanceToSwimLong,
+      isLongTrial: true,
+    );
 
-    userData.updateShortSwimmerState(index, SwimmerState(
+    _updateSwimmerTrial(
+      userData: userData,
       index: index,
       name: name,
-      lapTimes: shortLaps,
-      distanceSwum: userData.distanceToSwimShort,
+      laps: shortLaps,
+      targetDistance: userData.distanceToSwimShort,
+      isLongTrial: false,
+    );
+  }
+
+  static void _updateSwimmerTrial({
+    required UserData userData,
+    required int index,
+    required String name,
+    required List<int> laps,
+    required int targetDistance,
+    required bool isLongTrial,
+  }) {
+    final state = SwimmerState(
+      index: index,
+      name: name,
+      lapTimes: laps,
+      distanceSwum: targetDistance,
       status: SwimmerStatus.completed,
-      currentElapsedTime: shortLaps.last,
-    ));
-    userData.finalTimesShort[index] = shortLaps.last;
-    userData.isTimerRunningShort[index] = false;
+      currentElapsedTime: laps.last,
+    );
+
+    if (isLongTrial) {
+      userData.updateLongSwimmerState(index, state);
+      userData.finalTimesLong[index] = laps.last;
+      userData.isTimerRunningLong[index] = false;
+    } else {
+      userData.updateShortSwimmerState(index, state);
+      userData.finalTimesShort[index] = laps.last;
+      userData.isTimerRunningShort[index] = false;
+    }
   }
 }
