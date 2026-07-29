@@ -27,16 +27,10 @@ class CssPacingGraph extends StatelessWidget {
   });
 
   /// Maps raw cumulative stopwatch intervals into discrete split deltas relative to CSS.
-  /// 
-  /// Positive Y values indicate performance beats the clock (faster than CSS).
-  /// Negative Y values indicate performance lags behind the clock (slower than CSS).
   List<FlSpot> _calculatePacingDeltas(List<int> lapTimes, int totalDistance) {
     if (cssPaceSecondsPerMeter <= 0 || lapTimes.isEmpty) return [];
 
     final List<FlSpot> spots = [];
-    
-    // Dynamic Split Step: Calculates exact distance per split interval
-    // (e.g., 400m / 8 splits = 50m per split point)
     final double distancePerSplit = totalDistance / lapTimes.length;
     final double targetSplitSeconds = distancePerSplit * cssPaceSecondsPerMeter;
 
@@ -58,12 +52,10 @@ class CssPacingGraph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 1. Compute relative deltas for both long and short trials
     final List<FlSpot> longTrackSpots = _calculatePacingDeltas(lapTimesLong, distanceLong);
     final List<FlSpot> shortTrackSpots = _calculatePacingDeltas(lapTimesShort, distanceShort);
     final List<FlSpot> allSpots = [...longTrackSpots, ...shortTrackSpots];
 
-    // Establish default envelope boundaries (+/- 2 seconds)
     double minY = -2.0;
     double maxY = 2.0;
     double verticalInterval = 1.0;
@@ -77,27 +69,22 @@ class CssPacingGraph extends StatelessWidget {
         if (spot.y > highestVal) highestVal = spot.y;
       }
 
-      // Clutter Control: Establish step frequency based on raw span size
       final double rawSpan = highestVal - lowestVal;
       if (rawSpan > 12.0) {
-        verticalInterval = 3.0; // Display Ticks at every 3 seconds
+        verticalInterval = 3.0;
       } else if (rawSpan > 6.0) {
-        verticalInterval = 2.0; // Display Ticks at every 2 seconds
+        verticalInterval = 2.0;
       } else {
         verticalInterval = 1.0;
       }
 
-      // Quantisation: Force boundaries to snap cleanly to multiples of our interval
       minY = ((lowestVal / verticalInterval).floor() - 1) * verticalInterval;
       maxY = ((highestVal / verticalInterval).ceil() + 1) * verticalInterval;
       
-      // 🚀 THE INSTRUMENT GROUND ANCHOR:
-      // Guarantee that 0.0 (CSS Baseline) is ALWAYS inside [minY, maxY]
       if (minY > 0) minY = 0.0;
       if (maxY < 0) maxY = 0.0;
     }
 
-    // Dynamic X-Axis Step Calculation
     final double xAxisStep = lapTimesLong.isNotEmpty 
         ? (distanceLong / lapTimesLong.length) 
         : (poolLength * 2).toDouble();
@@ -110,8 +97,34 @@ class CssPacingGraph extends StatelessWidget {
         padding: const EdgeInsets.only(right: 16.0, top: 12.0, bottom: 8.0),
         child: LineChart(
           LineChartData(
-            lineTouchData: const LineTouchData(enabled: true),
-            // Explicit Viewport Boundaries
+            // 🛠️ TOOLTIP SIGNAL CONDITIONER:
+            lineTouchData: LineTouchData(
+              enabled: true,
+              touchTooltipData: LineTouchTooltipData(
+                getTooltipItems: (List<LineBarSpot> touchedSpots) {
+                  return touchedSpots.map((barSpot) {
+                    final double deltaSeconds = barSpot.y;
+                    
+                    // Quantise display to 1 decimal place
+                    final String formattedValue = deltaSeconds.abs().toStringAsFixed(1);
+                    
+                    // Format sign (+ for slower, - for faster, matching graph axis)
+                    final String signPrefix = deltaSeconds > 0 
+                        ? '-' 
+                        : (deltaSeconds < 0 ? '+' : '');
+
+                    return LineTooltipItem(
+                      '$signPrefix${formattedValue}s',
+                      TextStyle(
+                        color: barSpot.bar.color ?? Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                      ),
+                    );
+                  }).toList();
+                },
+              ),
+            ),
             minX: 0,
             maxX: maxXValue,
             minY: minY,
@@ -120,7 +133,7 @@ class CssPacingGraph extends StatelessWidget {
               show: true,
               drawVerticalLine: true,
               horizontalInterval: verticalInterval,
-              verticalInterval: xAxisStep, // Lock vertical grid lines strictly to split steps
+              verticalInterval: xAxisStep,
               getDrawingHorizontalLine: (value) => FlLine(
                 color: value == 0 
                     ? AppColors.cssBaseline 
@@ -139,9 +152,8 @@ class CssPacingGraph extends StatelessWidget {
                 sideTitles: SideTitles(
                   showTitles: true,
                   reservedSize: 22,
-                  interval: xAxisStep, // Lock X-axis labels strictly to split steps
+                  interval: xAxisStep,
                   getTitlesWidget: (value, meta) {
-                    // Suppress labels at 0m or past max distance to prevent edge clipping
                     if (value <= 0 || value > maxXValue) return const SizedBox.shrink();
 
                     return Padding(
@@ -175,9 +187,6 @@ class CssPacingGraph extends StatelessWidget {
                       );
                     }
                     
-                    // Pure Relative Scale Labels:
-                    // Positive Y (value > 0) = Faster split -> Label as minus seconds (e.g., -1.0s)
-                    // Negative Y (value < 0) = Slower split -> Label as plus seconds (e.g., +2.0s)
                     final int secondsDisplay = value.toInt();
                     final String relativeLabel = secondsDisplay > 0 
                         ? '-$secondsDisplay.0s' 
