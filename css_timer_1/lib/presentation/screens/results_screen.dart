@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/contracts/result_exporter.dart';
 import '../../domain/entities/swimmer_test_result.dart';
 import '../../domain/usecases/calculate_css.dart';
 import '../../domain/usecases/format_duration.dart';
 import '../../infrastructure/data_providers/user_data.dart';
-import '../helpers/mock_swim_injector.dart'; // ✅ Imported the telemetry generation valve
+import '../helpers/mock_swim_injector.dart';
 import '../widgets/swimmer_result_card.dart';
 import '../theme/app_colors.dart';
 
@@ -27,8 +29,6 @@ class ResultsScreen extends StatefulWidget {
 }
 
 class _ResultsScreenState extends State<ResultsScreen> {
-  
-  /// Transduces raw state telemetry inside UserData into clean Domain entities.
   List<SwimmerTestResult> _mapUserDataToEntities(UserData userData) {
     final activeSwimmers = userData.longSwimmers;
 
@@ -39,45 +39,18 @@ class _ResultsScreenState extends State<ResultsScreen> {
       return SwimmerTestResult(
         swimmerName: swimmer.name,
         lapTimesLong: swimmer.lapTimes,
-        finalTimeLong: userData.isTimerRunningLong[originalLaneIndex] 
-            ? userData.millisecondsList[originalLaneIndex] 
+        finalTimeLong: userData.isTimerRunningLong[originalLaneIndex]
+            ? userData.millisecondsList[originalLaneIndex]
             : userData.finalTimesLong[originalLaneIndex],
-        lapTimesShort: userData.shortSwimmers.length > i 
-            ? userData.shortSwimmers[i].lapTimes 
+        lapTimesShort: userData.shortSwimmers.length > i
+            ? userData.shortSwimmers[i].lapTimes
             : const [],
-        finalTimeShort: userData.isTimerRunningShort[originalLaneIndex] 
-            ? userData.millisecondsListShort[originalLaneIndex] 
+        finalTimeShort: userData.isTimerRunningShort[originalLaneIndex]
+            ? userData.millisecondsListShort[originalLaneIndex]
             : userData.finalTimesShort[originalLaneIndex],
         poolLength: userData.poolLength,
       );
     });
-  }
-
-  // --- EXPORT PIPELINES (CROSS-BOUNDARY ADAPTERS) ---
-
-  Future<void> _handleDefaultExport(UserData userData) async {
-    final results = _mapUserDataToEntities(userData);
-    if (results.isEmpty) return;
-
-    userData.setExporting(true);
-    userData.setCsvPath(null);
-
-    try {
-      final path = await widget.exporter.exportToDefaultDownloads(
-        results: results,
-        longDistance: userData.distanceToSwimLong,
-        shortDistance: userData.distanceToSwimShort,
-      );
-      if (mounted == true) {
-        userData.setCsvPath(path);
-      }
-    } catch (e) {
-      _showError(e.toString());
-    } finally {
-      if (mounted == true) {
-        userData.setExporting(false);
-      }
-    }
   }
 
   Future<void> _handleCustomDirectoryExport(UserData userData) async {
@@ -125,6 +98,34 @@ class _ResultsScreenState extends State<ResultsScreen> {
     }
   }
 
+  Future<void> _openFilePath(String filePath) async {
+    final Uri fileUri = Uri.file(filePath);
+    try {
+      if (await canLaunchUrl(fileUri)) {
+        await launchUrl(fileUri);
+      } else {
+        // Fallback: Copy to clipboard if OS file handler cannot be invoked directly
+        await Clipboard.setData(ClipboardData(text: filePath));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('File path copied to clipboard!'),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      await Clipboard.setData(ClipboardData(text: filePath));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Path copied to clipboard.'),
+          ),
+        );
+      }
+    }
+  }
+
   void _showError(String message) {
     if (mounted == false) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -132,9 +133,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
     );
   }
 
-  // --- USER INTERFACE PRESENTATION LAYER ---
-
- @override
+  @override
   Widget build(BuildContext context) {
     final userData = Provider.of<UserData>(context, listen: true);
     final results = _mapUserDataToEntities(userData);
@@ -151,27 +150,30 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     child: SizedBox(
                       width: 24,
                       height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2.0, color: Colors.blue),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.0,
+                        color: Colors.blue,
+                      ),
                     ),
                   ),
                 )
               ]
             : [
-                // 🛑 DELETED: The unsafe lightning bolt icon has been completely purged from here!
+                // 1. Folder Selection Export
                 IconButton(
                   icon: const Icon(Icons.create_new_folder_outlined),
                   tooltip: 'Save to Custom Folder',
-                  onPressed: results.isEmpty ? null : () => _handleCustomDirectoryExport(userData),
+                  onPressed: results.isEmpty
+                      ? null
+                      : () => _handleCustomDirectoryExport(userData),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.file_download_outlined),
-                  tooltip: 'Export to Downloads',
-                  onPressed: results.isEmpty ? null : () => _handleDefaultExport(userData),
-                ),
+                // 2. Direct Share / Email (Middle Download button purged!)
                 IconButton(
                   icon: const Icon(Icons.share_outlined),
                   tooltip: 'Share via Email / Apps',
-                  onPressed: results.isEmpty ? null : () => _handleShareViaEmail(userData),
+                  onPressed: results.isEmpty
+                      ? null
+                      : () => _handleShareViaEmail(userData),
                 ),
               ],
       ),
@@ -179,7 +181,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
         children: [
           Expanded(
             child: results.isEmpty
-                ? _buildEmptyStatePlaceholder(userData) // ✅ Safe: Test jig only available when empty
+                ? _buildEmptyStatePlaceholder(userData)
                 : _buildTelemetryList(results, userData),
           ),
           Container(
@@ -198,35 +200,36 @@ class _ResultsScreenState extends State<ResultsScreen> {
         padding: const EdgeInsets.all(24.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-                const Icon(Icons.analytics_outlined, size: 64, color: AppColors.mutedLabel),
-                const SizedBox(height: 16),
-                const Text(
-                  'No timing metrics recorded yet.\nRun a stopwatch trial to populate logs.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.mutedLabel, fontSize: 16),
-                ),
-                const SizedBox(height: 24),
-                // ✅ PRIMARY BOOTSTRAP BUTTON: Styled via Centralised Design Tokens (AppColors)
-                ElevatedButton.icon(
-                  onPressed: () => MockSwimInjector.injectFullRoster(userData),
-                  icon: const Icon(Icons.bolt, color: AppColors.textSelected),
-                  label: const Text('Auto-Populate Test Data'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.coreAccentBlue,
-                    foregroundColor: AppColors.textSelected,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                  ),
+          children: [
+            const Icon(Icons.analytics_outlined,
+                size: 64, color: AppColors.mutedLabel),
+            const SizedBox(height: 16),
+            const Text(
+              'No timing metrics recorded yet.\nRun a stopwatch trial to populate logs.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.mutedLabel, fontSize: 16),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: () => MockSwimInjector.injectFullRoster(userData),
+              icon: const Icon(Icons.bolt, color: AppColors.textSelected),
+              label: const Text('Auto-Populate Test Data'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.coreAccentBlue,
+                foregroundColor: AppColors.textSelected,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
-            ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildTelemetryList(List<SwimmerTestResult> results, UserData userData) {
+  Widget _buildTelemetryList(
+      List<SwimmerTestResult> results, UserData userData) {
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
       itemCount: results.length,
@@ -248,16 +251,35 @@ class _ResultsScreenState extends State<ResultsScreen> {
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: userData.csvPath != null
-          ? SelectableText(
-              'CSV file saved at:\n${userData.csvPath}',
-              style: const TextStyle(
-                color: Colors.blue,
-                decoration: TextDecoration.underline,
-                fontSize: 14,
+          ? InkWell(
+              onTap: () => _openFilePath(userData.csvPath!),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'CSV File Saved (Tap to Open / Copy Path):',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.mutedLabel,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    userData.csvPath!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.blue,
+                      decoration: TextDecoration.underline,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
               ),
             )
           : const Text(
               'Select an action in the top bar to export or share results.',
+              textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14),
             ),
     );
