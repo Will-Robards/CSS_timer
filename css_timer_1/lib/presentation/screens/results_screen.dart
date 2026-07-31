@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:open_file/open_file.dart';
 
 import '../../data/contracts/result_exporter.dart';
 import '../../domain/entities/swimmer_test_result.dart';
@@ -99,27 +99,29 @@ class _ResultsScreenState extends State<ResultsScreen> {
   }
 
   Future<void> _openFilePath(String filePath) async {
-    final Uri fileUri = Uri.file(filePath);
     try {
-      if (await canLaunchUrl(fileUri)) {
-        await launchUrl(fileUri);
-      } else {
-        // Fallback: Copy to clipboard if OS file handler cannot be invoked directly
+      // 1. Invoke the native OS file viewer via FileProvider content abstraction
+      final result = await OpenFile.open(filePath);
+
+      // 2. Inspect the result status code from the operating system
+      if (result.type != ResultType.done) {
+        // If no application (e.g., Excel/Sheets) is installed to view CSVs:
         await Clipboard.setData(ClipboardData(text: filePath));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('File path copied to clipboard!'),
+            SnackBar(
+              content: Text('Could not open file directly (${result.message}). Path copied to clipboard!'),
             ),
           );
         }
       }
     } catch (e) {
+      // Defensive Fallback: Copy path to clipboard if hardware error occurs
       await Clipboard.setData(ClipboardData(text: filePath));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Path copied to clipboard.'),
+            content: Text('File path copied to clipboard.'),
           ),
         );
       }

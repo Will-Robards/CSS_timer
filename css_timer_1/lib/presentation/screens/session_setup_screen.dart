@@ -272,7 +272,7 @@ class _SessionSetupScreenState extends State<SessionSetupScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        '2. CSS trail distances',
+                        '2. CSS trial distances',
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1A202C)),
                       ),
                       const SizedBox(height: 16),
