@@ -26,7 +26,7 @@ class DistanceSwumDisplay extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        '$distance${unit.symbol}',
+        '$distance${unit.compactSymbol}',
         style: const TextStyle(
           fontSize: 13, 
           fontWeight: FontWeight.bold, 
