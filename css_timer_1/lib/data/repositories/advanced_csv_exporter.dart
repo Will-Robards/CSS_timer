@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:csv/csv.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -16,8 +19,8 @@ class AdvancedCsvExporter implements ResultExporter {
   const AdvancedCsvExporter({
     FormatDuration formatter = const FormatDuration(),
     CalculateCSS calculateCSS = const CalculateCSS(),
-  })  : _formatter = formatter,
-        _calculateCSS = calculateCSS;
+  }) : _formatter = formatter,
+       _calculateCSS = calculateCSS;
 
   /// Formats the current DateTime into standard YY_MM_DD_HH_MM_SS format
   String _generateTimestampFilename() {
@@ -116,14 +119,24 @@ class AdvancedCsvExporter implements ResultExporter {
     return const ListToCsvConverter().convert(rows);
   }
 
+  Future<String?> _downloadCsv(String csvContent, String filename) {
+    return FilePicker.saveFile(
+      fileName: filename,
+      bytes: Uint8List.fromList(utf8.encode(csvContent)),
+      type: FileType.custom,
+      allowedExtensions: const ['csv'],
+    );
+  }
+
   @override
-  Future<String> exportToDefaultDownloads({
+  Future<String?> exportToDefaultDownloads({
     required List<SwimmerTestResult> results,
     required int longDistance,
     required int shortDistance,
   }) async {
-    final csvContent =
-        _generateCsvString(results, longDistance, shortDistance);
+    final csvContent = _generateCsvString(results, longDistance, shortDistance);
+    final filename = _generateTimestampFilename();
+    if (kIsWeb) return _downloadCsv(csvContent, filename);
 
     Directory? downloadsDirectory;
     if (Platform.isAndroid) {
@@ -135,7 +148,6 @@ class AdvancedCsvExporter implements ResultExporter {
       downloadsDirectory = await getApplicationDocumentsDirectory();
     }
 
-    final filename = _generateTimestampFilename();
     final path = '${downloadsDirectory!.path}/$filename';
     final file = File(path);
     await file.writeAsString(csvContent);
@@ -148,12 +160,13 @@ class AdvancedCsvExporter implements ResultExporter {
     required int longDistance,
     required int shortDistance,
   }) async {
+    final csvContent = _generateCsvString(results, longDistance, shortDistance);
+    final filename = _generateTimestampFilename();
+    if (kIsWeb) return _downloadCsv(csvContent, filename);
+
     String? selectedDirectory = await FilePicker.getDirectoryPath();
     if (selectedDirectory == null) return null;
 
-    final csvContent =
-        _generateCsvString(results, longDistance, shortDistance);
-    final filename = _generateTimestampFilename();
     final path = '$selectedDirectory/$filename';
 
     final file = File(path);
@@ -167,10 +180,27 @@ class AdvancedCsvExporter implements ResultExporter {
     required int longDistance,
     required int shortDistance,
   }) async {
-    final csvContent =
-        _generateCsvString(results, longDistance, shortDistance);
+    final csvContent = _generateCsvString(results, longDistance, shortDistance);
 
     final filename = _generateTimestampFilename();
+    if (kIsWeb) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              Uint8List.fromList(utf8.encode(csvContent)),
+              name: filename,
+              mimeType: 'text/csv',
+            ),
+          ],
+          subject: 'Critical Swim Speed (CSS) Trial Results',
+          text:
+              'Attached are the multi-swimmer trial results generated from the CSS Swim Timer.',
+        ),
+      );
+      return;
+    }
+
     final tempDir = await getTemporaryDirectory();
     final tempPath = '${tempDir.path}/$filename';
     final tempFile = File(tempPath);

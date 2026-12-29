@@ -1,11 +1,12 @@
 {
-    "name": "css_timer_1",
-    "short_name": "css_timer_1",
+    "name": "CSS Swim Timer",
+    "short_name": "CSS Timer",
     "start_url": ".",
+    "scope": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#ffffff",
+    "theme_color": "#1565c0",
+    "description": "Time swim trials and track Critical Swim Speed results.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

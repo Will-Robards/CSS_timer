@@ -2,7 +2,7 @@ class FormatDuration {
   const FormatDuration();
 
   String execute(int durationMs, {bool showMilliseconds = true}) {
-    final int hundredths = (durationMs ~/ 100) % 10;
+    final int tenths = (durationMs ~/ 100) % 10;
     final int totalSeconds = durationMs ~/ 1000;
     final int seconds = totalSeconds % 60;
     final int minutes = totalSeconds ~/ 60;
@@ -11,7 +11,7 @@ class FormatDuration {
     final String secondsStr = seconds.toString().padLeft(2, '0');
 
     if (showMilliseconds) {
-      return '$minutesStr:$secondsStr.$hundredths';
+      return '$minutesStr:$secondsStr.$tenths';
     } else {
       return '$minutesStr:$secondsStr';
     }

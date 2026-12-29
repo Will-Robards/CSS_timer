@@ -1,15 +1,42 @@
-# css_timer_1
+# CSS Swim Timer
 
-A new Flutter project.
+Flutter application for timing swim trials and tracking Critical Swim Speed results.
 
-## Getting Started
+## Build and install as a PWA
 
-This project is a starting point for a Flutter application.
+Build the web release from this directory:
 
-A few resources to get you started if this is your first Flutter project:
+```sh
+flutter build web --release
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Publish the contents of `build/web` to an HTTPS host. On iPhone or iPad, open the site in Safari, use **Share**, then **Add to Home Screen** to install it.
+
+Session settings, swimmer results, and running timer state are saved locally on the device and restored when the PWA is reopened. The timer accounts for elapsed time since its most recent saved snapshot. Browser site-data clearing or device storage cleanup can remove locally saved sessions; this does not synchronize data between devices.
+
+## Run tests before publishing
+
+Run the unit, widget, session-persistence, and PWA metadata tests:
+
+```sh
+flutter test
+```
+
+Run the browser-storage and app-start integration test in Chrome. Start a matching ChromeDriver in one terminal:
+
+```sh
+chromedriver --port=4444
+```
+
+Then run the test in another terminal:
+
+```sh
+flutter drive --no-dds --driver=test_driver/integration_test.dart --target=integration_test/pwa_browser_smoke_test.dart -d chrome
+```
+
+Use a ChromeDriver version that matches the installed Chrome browser and leave it running on port `4444` while the test runs.
+
+The browser smoke test uses that browser's real local storage. The metadata test checks the manifest, iOS tags, and referenced icon files.
 
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,

@@ -20,12 +20,17 @@ import 'presentation/screens/athlete_squad_screen.dart';
 import 'presentation/screens/unified_timer_screen.dart';
 import 'presentation/screens/results_screen.dart';
 
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final userData = UserData(swimmerNames: []);
+  await userData.restoreSession();
+  runApp(MyApp(userData: userData));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final UserData? userData;
+
+  const MyApp({super.key, this.userData});
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +45,7 @@ class MyApp extends StatelessWidget {
     );
 
     return ChangeNotifierProvider(
-      create: (context) => UserData(swimmerNames: []),
+      create: (context) => userData ?? UserData(swimmerNames: []),
       child: MaterialApp(
         title: 'Critical Swim Speed Timer',
         debugShowCheckedModeBanner: false,
@@ -51,54 +56,59 @@ class MyApp extends StatelessWidget {
             primary: Colors.blue.shade700,
           ),
         ),
-        
+
         // Define the explicit entry initialization point
         initialRoute: '/',
-        
+
         // The Polymorphic Composition Routing Table
         onGenerateRoute: (RouteSettings settings) {
           switch (settings.name) {
-            
-case '/':
+            case '/':
               return MaterialPageRoute(
-                builder: (routeContext) => MainNavigationHub(
-                  processLapTap: processLapTap,
-                  reorderSwimmers: reorderSwimmers,
-                  csvExporter: csvExporter,
-                  calculateCSS: calculateCSS,
-                  formatDuration: formatDuration,
-                ),
+                builder:
+                    (routeContext) => MainNavigationHub(
+                      processLapTap: processLapTap,
+                      reorderSwimmers: reorderSwimmers,
+                      csvExporter: csvExporter,
+                      calculateCSS: calculateCSS,
+                      formatDuration: formatDuration,
+                    ),
               );
-              
+
             case '/user_details':
               return MaterialPageRoute(
                 builder: (context) => const AthleteSquadScreen(),
               );
-              
+
             case '/unified_timer':
               final trialType = settings.arguments as SwimTrialType;
               return MaterialPageRoute(
-                builder: (context) => UnifiedTimerScreen(
-                  trialType: trialType,
-                  processLapTap: processLapTap,
-                  reorderSwimmers: reorderSwimmers,
-                ),
+                builder:
+                    (context) => UnifiedTimerScreen(
+                      trialType: trialType,
+                      processLapTap: processLapTap,
+                      reorderSwimmers: reorderSwimmers,
+                    ),
               );
-              
+
             case '/results':
               return MaterialPageRoute(
-                builder: (context) => ResultsScreen(
-                  exporter: csvExporter,
-                  calculateCSS: calculateCSS,
-                  formatter: formatDuration,
-                ),
+                builder:
+                    (context) => ResultsScreen(
+                      exporter: csvExporter,
+                      calculateCSS: calculateCSS,
+                      formatter: formatDuration,
+                    ),
               );
-              
+
             default:
               return MaterialPageRoute(
-                builder: (context) => const Scaffold(
-                  body: Center(child: Text('Routing Path Invariant Violation')),
-                ),
+                builder:
+                    (context) => const Scaffold(
+                      body: Center(
+                        child: Text('Routing Path Invariant Violation'),
+                      ),
+                    ),
               );
           }
         },
