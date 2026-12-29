@@ -14,6 +14,12 @@ Publish the contents of `build/web` to an HTTPS host. On iPhone or iPad, open th
 
 Session settings, swimmer results, and running timer state are saved locally on the device and restored when the PWA is reopened. The timer accounts for elapsed time since its most recent saved snapshot. Browser site-data clearing or device storage cleanup can remove locally saved sessions; this does not synchronize data between devices.
 
+### GitHub Pages
+
+The repository [workflow](../.github/workflows/deploy-pwa.yml) builds and deploys this app when changes are pushed to `Release`, after tests and analysis pass. It builds with the repository-name base path so the PWA works at `https://will-robards.github.io/CSS_timer/`.
+
+Before the first deployment, set the repository's **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. After that one-time setting, pushes to `Release` deploy automatically; the workflow can also be started manually from the Actions tab.
+
 ## Run tests before publishing
 
 Run the unit, widget, session-persistence, and PWA metadata tests:
